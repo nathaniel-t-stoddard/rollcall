@@ -1081,3 +1081,67 @@ dialog input + .none {
     color: var(--muted);
   }
 }
+.directory .panel {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  gap: 9px;
+}
+.directory .panel b {
+  font: 700 21px var(--display);
+}
+.directory .panel[aria-pressed="true"] {
+  background: var(--soft);
+  border-color: var(--brand);
+}
+.directory button:disabled {
+  cursor: default;
+  opacity: 1;
+  color: var(--muted);
+  box-shadow: none;
+  transform: none;
+}
+.directory table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+}
+.directory th,
+.directory td {
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: 13px 5px;
+}
+.directory th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.directory td:nth-child(2) {
+  text-transform: capitalize;
+}
+.directory td:last-child,
+.directory th:last-child {
+  text-align: right;
+}
+.directory .filters {
+  margin-top: 20px;
+}
+@media (max-width: 680px) {
+  .directory .panel {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .directory .panel b {
+    font-size: 16px;
+  }
+  .directory .between {
+    flex-wrap: wrap;
+  }
+  .directory td {
+    font-size: 12px;
+  }
+  .app:has(.directory) .workspace header strong::after {
+    content: "Public records";
+  }
+}

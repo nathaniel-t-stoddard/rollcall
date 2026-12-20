@@ -13,7 +13,26 @@
 3. Visit [Pipeline](https://rollcall-nts.vercel.app/#pipeline). Simulate a finance outage. The failed batch leaves the checkpoint unchanged. Retry to receive Maya Chen’s registration, then sync again for Leo’s deposit.
 4. Open [Relationships](https://rollcall-nts.vercel.app/#relationships/S101) to trace a household across students and source records. Use **Reset demo** to replay the original import.
 
-All school records and vendor credentials are synthetic. Reviews and checkpoints live in the visitor’s browser. No account or connection to a real school is needed.
+The enrollment cases and simulated vendor credentials are synthetic. Reviews and checkpoints live in the visitor’s browser. No account or connection to a real school is needed.
+
+## Public school directory
+
+[Compare the three sources](https://rollcall-nts.vercel.app/#sources). Search for DBN **02M260**, then switch providers. The same React view keeps the search and shows a new query time for each source. Each adapter returns school ID, name, borough and reported enrollment. Failures surface directly without substituting another provider.
+
+| Selection | Query path |
+| --- | --- |
+| NYC Open Data | FastAPI fetches the [2017 DOE High School Directory](https://data.cityofnewyork.us/d/s3k6-pzi2) with a five-minute in-process cache |
+| Supabase | The browser uses the official JavaScript SDK with a publishable key and read-only row-level policy |
+| Neon | FastAPI queries PostgreSQL through SQLAlchemy and psycopg with a dedicated read-only role |
+
+The hosted tables are snapshots of 440 historical public records. One borough was unreported. Search and pagination run in the browser for this bounded dataset. The synthetic enrollment demo stays separate. No student information is imported into either database.
+
+### Reproducing the import
+
+1. In a new dedicated database run [database.sql](database.sql). Supabase uses the included RLS policy. On Neon grant the dedicated reader SELECT and a SELECT policy if RLS is enabled. Keep schema changes and imports restricted to the owner.
+2. Set ROLLCALL_IMPORT_URL privately to the owner connection for one target at a time. Run `python schools.py` to validate and upsert on DBN. Refreshes are manual and do not delete removed schools.
+3. Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and server-only NEON_DATABASE_URL in the deployment environment. Use the Neon reader URL with TLS. Never expose an owner or service-role credential to the frontend. Without these settings the live NYC API remains available.
+4. For a live test, set DEMO_URL to the deployment root and CHECK_DIRECTORY to `NYC Open Data,Supabase,Neon` and run `python verify.py`. These online checks are separate from the offline CI suite.
 
 ## How the integration works
 

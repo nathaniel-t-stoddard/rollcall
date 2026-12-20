@@ -24,7 +24,7 @@ function Landing() {
           Rollcall
         </a>
         <nav>
-          <a href="#workflow">How it works</a>
+          <a href="#sources">Data sources</a>
           <a href="#architecture">Architecture</a>
         </nav>
         <a className="btn" href="#overview">

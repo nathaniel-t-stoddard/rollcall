@@ -572,8 +572,9 @@ export function Architecture() {
           an audit event.
         </p>
         <p>
-          This demo uses synthetic data and browser-local state. It has no live
-          Foundry connection.
+          Enrollment reviews use synthetic data and browser-local state. The
+          school directory uses real public data. There is no live Foundry
+          connection.
         </p>
         <a href="/architecture.md" download className="btn">
           <Download />

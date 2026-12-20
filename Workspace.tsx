@@ -1,3 +1,5 @@
+import SchoolExplorer from "./SchoolExplorer";
+import { Database } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ChartNoAxesCombined,
@@ -32,6 +34,7 @@ const pages = [
   ["students", "Students", Users],
   ["relationships", "Relationships", Network],
   ["pipeline", "Pipeline", Workflow],
+  ["sources", "Data sources", Database],
   ["architecture", "Architecture", Layers],
 ] as const;
 const tour = [
@@ -198,9 +201,13 @@ export default function Workspace({ route }: { route: string }) {
           >
             {open ? <X /> : <Menu />}
           </button>
-          <strong>Northfield School</strong>
-          <small>2026–27</small>
-          <span className="demo">Synthetic demo</span>
+          <strong>
+            {page === "sources" ? "School directory" : "Northfield School"}
+          </strong>
+          {page !== "sources" && <small>2026–27</small>}
+          <span className="demo">
+            {page === "sources" ? "Public directory" : "Synthetic demo"}
+          </span>
           <button
             className="mobile"
             aria-label="Search"
@@ -222,20 +229,24 @@ export default function Workspace({ route }: { route: string }) {
           <div className="between heading">
             <div>
               <h1>{title}</h1>
-              <small role="status">
-                {s?.history[0] ?? "Connecting to school systems…"}
-              </small>
+              {page !== "sources" && (
+                <small role="status">
+                  {s?.history[0] ?? "Connecting to school systems…"}
+                </small>
+              )}
             </div>
-            <button
-              className="btn primary"
-              disabled={busy}
-              onClick={() => run(() => (s ? api.sync(s) : api.load()))}
-            >
-              <RefreshCw className={busy ? "spin" : ""} />
-              {busy ? "Syncing…" : "Sync changes"}
-            </button>
+            {page !== "sources" && (
+              <button
+                className="btn primary"
+                disabled={busy}
+                onClick={() => run(() => (s ? api.sync(s) : api.load()))}
+              >
+                <RefreshCw className={busy ? "spin" : ""} />
+                {busy ? "Syncing…" : "Sync changes"}
+              </button>
+            )}
           </div>
-          {error && (
+          {page !== "sources" && error && (
             <div role="alert">
               {error}{" "}
               <button
@@ -247,7 +258,9 @@ export default function Workspace({ route }: { route: string }) {
               </button>
             </div>
           )}
-          {page === "architecture" ? (
+          {page === "sources" ? (
+            <SchoolExplorer />
+          ) : page === "architecture" ? (
             <Architecture />
           ) : !s ? (
             busy && <div className="skeleton" />

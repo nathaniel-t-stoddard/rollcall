@@ -1,12 +1,45 @@
 import asyncio
 import os
 from time import monotonic
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.concurrency import run_in_threadpool
 
 from integrate import reconcile
+from schools import directory, engine, query
 from vendors import AUTH, apps, paths
+
+
+async def school_data(source):
+    from urllib.parse import urlparse
+
+    if source == "config":
+        url = os.getenv("SUPABASE_URL", "").rstrip("/")
+        key = os.getenv("SUPABASE_PUBLISHABLE_KEY", "")
+        return {
+            "neon": bool(os.getenv("NEON_DATABASE_URL")),
+            "supabase": {"url": url, "key": key}
+            if key.startswith("sb_publishable_")
+            and url.startswith("https://")
+            and urlparse(url).hostname.endswith(".supabase.co")
+            else None,
+        }
+    try:
+        if source == "nyc":
+            rows = await run_in_threadpool(directory)
+        else:
+            url = os.getenv("NEON_DATABASE_URL", "")
+            if not (urlparse(url).hostname or "").endswith(".neon.tech"):
+                raise HTTPException(503, "Neon is not configured")
+            rows = await run_in_threadpool(query, engine(url))
+        return {"rows": rows}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502, "Directory unavailable") from None
+
 
 app = FastAPI()
 households = [
@@ -78,7 +111,13 @@ async def pull(i, after, outage):
 
 @app.get("/api")
 @app.get("/api/index")
-async def sync(after: int = Query(0, ge=0, le=3), outage: bool = False):
+async def sync(
+    after: int = Query(0, ge=0, le=3),
+    outage: bool = False,
+    source: Literal["nyc", "neon", "config"] | None = None,
+):
+    if source:
+        return await school_data(source)
     try:
         results = await asyncio.gather(*(pull(i, after, outage) for i in range(3)))
     except (httpx.HTTPError, ValueError, KeyError) as exc:

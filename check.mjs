@@ -62,8 +62,23 @@ try {
   await btn("Toggle color theme").click();
   await audit("dark");
   await btn("Toggle color theme").click();
+  if (process.env.CHECK_DIRECTORY) {
+    await go("sources");
+    await p.getByText(/440 records/).waitFor({ timeout: 20000 });
+    await audit("sources");
+    for (const label of process.env.CHECK_DIRECTORY.split(",")) {
+      const source = p.getByRole("button", { name: new RegExp(label) });
+      await source.click();
+      await source.getByText("Query verified").waitFor({ timeout: 20000 });
+      await p.getByText(/440 records/).waitFor();
+      await p.getByLabel("Search schools").fill("02M260");
+      await p.getByText(/Clinton School Writers/).waitFor();
+      await p.getByLabel("Search schools").fill("");
+    }
+  }
   await p.setViewportSize({ width: 375, height: 812 });
   for (const name of [
+    ...(process.env.CHECK_DIRECTORY ? ["sources"] : []),
     "relationships",
     "review",
     "students",
