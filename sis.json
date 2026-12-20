@@ -1,0 +1,46 @@
+[
+  {
+    "studentId": "S102",
+    "grade": 6
+  },
+  {
+    "studentId": "S104",
+    "grade": 9
+  },
+  {
+    "studentId": "S105",
+    "grade": 11
+  },
+  {
+    "studentId": "S107",
+    "grade": 6
+  },
+  {
+    "studentId": "S108",
+    "grade": 7
+  },
+  {
+    "studentId": "S109",
+    "grade": 8
+  },
+  {
+    "studentId": "S110",
+    "grade": 9
+  },
+  {
+    "studentId": "S111",
+    "grade": 10
+  },
+  {
+    "studentId": "S112",
+    "grade": 11
+  },
+  {
+    "studentId": "S102",
+    "grade": 6
+  },
+  {
+    "studentId": "",
+    "grade": 7
+  }
+]

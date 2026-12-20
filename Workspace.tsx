@@ -1,0 +1,360 @@
+import { useEffect, useState } from "react";
+import {
+  ChartNoAxesCombined,
+  PanelLeft,
+  Users,
+  Network,
+  Search,
+  Sun,
+  Moon,
+  RotateCcw,
+  RefreshCw,
+  Workflow,
+  Layers,
+  Inbox,
+  Menu,
+  X,
+  CircleHelp,
+  ArrowRight,
+} from "lucide-react";
+import { api, type Snapshot } from "./provider";
+import {
+  Overview,
+  Directory,
+  Architecture,
+  Pipeline,
+  Relationships,
+} from "./Views";
+import { Dialog, Person, status } from "./ui";
+const pages = [
+  ["overview", "Overview", ChartNoAxesCombined],
+  ["review", "Review queue", Inbox],
+  ["students", "Students", Users],
+  ["relationships", "Relationships", Network],
+  ["pipeline", "Pipeline", Workflow],
+  ["architecture", "Architecture", Layers],
+] as const;
+const tour = [
+  [
+    "Review a discrepancy",
+    "Open the review queue and compare Theo Brooks’s signed grade with his registration. Marking a case reviewed saves your decision in this browser.",
+    "review/S102",
+  ],
+  [
+    "Follow a household",
+    "Select Maya Chen’s household and follow the link to Avery Hill. Choose a payment or registration to inspect its source.",
+    "relationships/S101",
+  ],
+  [
+    "Recover from an outage",
+    "In Pipeline, simulate a finance outage. Retry and watch the checkpoint advance. Reset demo to replay the sequence.",
+    "pipeline",
+  ],
+];
+function pref(key: string) {
+  try {
+    return localStorage.getItem(key) === "1";
+  } catch {
+    return false;
+  }
+}
+export default function Workspace({ route }: { route: string }) {
+  const [path, id = ""] = route.split("/");
+  let target = "";
+  try {
+    target = decodeURIComponent(id);
+  } catch {}
+  const [page, title] = pages.find((x) => x[0] === path) ?? pages[0];
+  const [s, set] = useState<Snapshot>(),
+    [busy, wait] = useState(true),
+    [error, fail] = useState("");
+  const [modal, show] = useState(route === "tour" ? "tour" : ""),
+    [q, search] = useState(""),
+    [step, advance] = useState(0);
+  const [dark, theme] = useState(() => pref("dark")),
+    [mini, collapse] = useState(() => pref("mini")),
+    [open, menu] = useState(false);
+  function toggle(k: string, v: boolean) {
+    try {
+      localStorage.setItem(k, v ? "1" : "0");
+    } catch {}
+  }
+  function close() {
+    show("");
+    search("");
+    menu(false);
+  }
+  async function run(task: () => Promise<Snapshot>) {
+    wait(true);
+    fail("");
+    try {
+      set(await task());
+    } catch (e) {
+      fail((e as Error).message);
+      if (s && task !== api.reset) set(api.failed(s));
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    void run(api.load);
+    function keys(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        show("search");
+      }
+      if (e.key === "Escape") menu(false);
+    }
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, []);
+  useEffect(() => {
+    document.title = title + " · Rollcall";
+    menu(false);
+    if (route === "tour") show("tour");
+  }, [route, title]);
+  const hits = (v: string) => v.toLowerCase().includes(q.trim().toLowerCase());
+  const count = s?.rows.filter((r) => status(r) === "Open").length;
+  return (
+    <div
+      className={
+        "app " +
+        (dark ? "dark " : "") +
+        (mini ? "mini " : "") +
+        (open ? "opened" : "")
+      }
+    >
+      {open && (
+        <button
+          className="shade"
+          aria-label="Dismiss navigation"
+          onClick={() => menu(false)}
+        />
+      )}
+      <aside>
+        <a className="brand" href="#">
+          <img src="/brand.svg" width="32" height="32" alt="" />
+          <span>Rollcall</span>
+        </a>
+        <button
+          className="lookup"
+          aria-label="Search workspace"
+          onClick={() => show("search")}
+        >
+          <Search />
+          <span>Search</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <nav>
+          {pages.map(([k, n, Icon]) => (
+            <a
+              key={k}
+              href={"#" + k}
+              onClick={close}
+              aria-label={n}
+              title={n}
+              aria-current={k === page ? "page" : undefined}
+            >
+              <Icon />
+              <span>{n}</span>
+              {k === "review" && <b>{count}</b>}
+            </a>
+          ))}
+        </nav>
+        <div className="bottom">
+          <button
+            aria-label="Guided tour"
+            onClick={() => {
+              advance(0);
+              show("tour");
+            }}
+          >
+            <CircleHelp />
+            <span>Guided tour</span>
+          </button>
+          <button aria-label="Reset demo" onClick={() => show("reset")}>
+            <RotateCcw />
+            <span>Reset demo</span>
+          </button>
+          <button
+            aria-label="Collapse navigation"
+            className="collapse"
+            onClick={() => {
+              collapse(!mini);
+              toggle("mini", !mini);
+            }}
+          >
+            <PanelLeft />
+            <span>Collapse sidebar</span>
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header>
+          <button
+            className="mobile"
+            aria-label="Menu"
+            onClick={() => menu(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+          <strong>Northfield School</strong>
+          <small>2026–27</small>
+          <span className="demo">Synthetic demo</span>
+          <button
+            className="mobile"
+            aria-label="Search"
+            onClick={() => show("search")}
+          >
+            <Search />
+          </button>
+          <button
+            aria-label="Toggle color theme"
+            onClick={() => {
+              theme(!dark);
+              toggle("dark", !dark);
+            }}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+        </header>
+        <main id="main">
+          <div className="between heading">
+            <div>
+              <h1>{title}</h1>
+              <small role="status">
+                {s?.history[0] ?? "Connecting to school systems…"}
+              </small>
+            </div>
+            <button
+              className="btn primary"
+              disabled={busy}
+              onClick={() => run(() => (s ? api.sync(s) : api.load()))}
+            >
+              <RefreshCw className={busy ? "spin" : ""} />
+              {busy ? "Syncing…" : "Sync changes"}
+            </button>
+          </div>
+          {error && (
+            <div role="alert">
+              {error}{" "}
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() => run(() => (s ? api.sync(s) : api.reset()))}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {page === "architecture" ? (
+            <Architecture />
+          ) : !s ? (
+            busy && <div className="skeleton" />
+          ) : page === "overview" ? (
+            <Overview s={s} />
+          ) : page === "pipeline" ? (
+            <Pipeline
+              s={s}
+              busy={busy}
+              fail={() => run(() => api.sync(s, true))}
+            />
+          ) : page === "relationships" ? (
+            <Relationships s={s} target={target} />
+          ) : (
+            <Directory
+              key={route}
+              s={s}
+              target={target}
+              queue={page === "review"}
+              busy={busy}
+              review={(r) => run(() => api.review(s, r))}
+            />
+          )}
+        </main>
+      </div>
+      {modal === "search" && (
+        <Dialog title="Search workspace" close={close}>
+          <input
+            type="search"
+            aria-label="Find student or page"
+            placeholder="Student, household, ID or page…"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter")
+                document.querySelector<HTMLAnchorElement>("dialog a")?.click();
+            }}
+          />
+          {pages
+            .filter(([, n]) => hits(n))
+            .map(([k, n, Icon]) => (
+              <a className="line" onClick={close} key={k} href={"#" + k}>
+                <Icon />
+                {n}
+              </a>
+            ))}
+          {s?.rows
+            .filter((r) =>
+              hits(
+                [
+                  r.studentName,
+                  r.studentId,
+                  r.household,
+                  r.householdId,
+                  r.contractId,
+                  r.paymentId,
+                ].join(" "),
+              ),
+            )
+            .map((r) => (
+              <a
+                className="line"
+                onClick={close}
+                href={"#students/" + r.studentId}
+                key={r.studentId}
+              >
+                <Person r={r} />
+              </a>
+            ))}
+          <p className="none">No results found.</p>
+        </Dialog>
+      )}
+      {modal === "reset" && (
+        <Dialog title="Restart the demo?" close={close}>
+          <p>
+            This clears reviews and sync history in this browser and reloads the
+            original sample records.
+          </p>
+          <button
+            disabled={busy}
+            className="btn primary"
+            onClick={() => {
+              close();
+              run(api.reset);
+            }}
+          >
+            Restart demo
+          </button>
+        </Dialog>
+      )}
+      {modal === "tour" && (
+        <Dialog title={"Quick tour · " + (step + 1) + " of 3"} close={close}>
+          <h3>{tour[step][0]}</h3>
+          <p>{tour[step][1]}</p>
+          <div className="between">
+            <a href={"#" + tour[step][2]} onClick={close} className="textlink">
+              Try this step <ArrowRight />
+            </a>
+            <button
+              className="btn primary"
+              onClick={() => (step < 2 ? advance(step + 1) : close())}
+            >
+              {step < 2 ? "Next" : "Finish"}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  );
+}

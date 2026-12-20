@@ -1,0 +1,50 @@
+[
+  {
+    "reference": "S-101",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-102",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-103",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-104",
+    "deposit": "$0.00"
+  },
+  {
+    "reference": "S-105",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-106",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-107",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-108",
+    "deposit": "unknown"
+  },
+  {
+    "reference": "S-109",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-110",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-111",
+    "deposit": "$1,000.00"
+  },
+  {
+    "reference": "S-112",
+    "deposit": "$1,000.00"
+  }
+]
