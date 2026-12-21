@@ -13,6 +13,9 @@ try {
   p.setDefaultTimeout(8000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
   const audit = async (name) => {
     await p.evaluate(() => document.fonts.ready);
     await p.waitForTimeout(250);
@@ -37,14 +40,37 @@ try {
   const btn = (name) => p.getByRole("button", { name, exact: true });
   const go = async (path) => {
     await p.goto(base + "#" + path);
-    await p.waitForURL("**/#" + path);
+    await p.waitForURL(base + "#" + path);
     await p.locator("main").waitFor();
   };
   await p.goto(base);
   await audit("landing");
+  await p.keyboard.press("Tab");
+  await p.keyboard.press("Enter");
+  await p.locator("main:focus").waitFor();
+  await p.getByText("Take a tour").click();
+  await p.getByRole("dialog").waitFor();
+  await p.keyboard.press("Escape");
+  await p.goto(base);
   await p.getByText("Explore live demo").click();
   await p.getByText("Known deposits").waitFor();
   await audit("overview");
+  await p.getByLabel("Group enrollment").selectOption("issue");
+  await p.getByLabel("Group enrollment").selectOption("grade");
+  await btn("Collapse navigation").click();
+  await btn("Expand navigation").click();
+  for (const link of await p.locator("aside nav a").all()) {
+    if (
+      !process.env.CHECK_DIRECTORY &&
+      (await link.getAttribute("href")) === "#sources"
+    )
+      continue;
+    await link.click();
+    await p.locator("main h1").waitFor();
+  }
+  await go("overview");
+  for (const [i, n] of ["12", "7", "5", "$10,000"].entries())
+    assert((await p.locator("main a").nth(i).innerText()).includes(n));
   await p.keyboard.press("Control+k");
   await p.getByRole("searchbox").fill("S102");
   await p.keyboard.press("Enter");
@@ -53,14 +79,32 @@ try {
   await p.reload();
   await btn("Reopen case").waitFor();
   await audit("students");
+  await btn("Reopen case").click();
+  await btn("Mark reviewed").waitFor();
   await go("pipeline");
   await btn("Simulate finance outage").click();
+  const card = p.locator(".sources article").last();
+  await card.getByText(/HTTP 503 → 503 → 503/).waitFor();
+  assert.match(await card.innerText(), /2 retries/);
+  assert.match(await card.innerText(), /Last successful sync/);
+  await p.reload();
+  await card.getByText(/HTTP 503 → 503 → 503/).waitFor();
   await btn("Retry").click();
   await p.getByText(/Checkpoint 2 of 3/).waitFor();
   await btn("Sync changes").click();
   await p.getByText(/Checkpoint 3 of 3/).waitFor();
+  await btn("Sync changes").click();
+  await p
+    .getByText(/Sync complete · no changes/)
+    .first()
+    .waitFor();
+  await go("overview");
+  assert.match(await p.locator("main").innerText(), /11,000/);
   await btn("Toggle color theme").click();
   await audit("dark");
+  await go("review");
+  await audit("dark-filters");
+  await go("overview");
   await btn("Toggle color theme").click();
   if (process.env.CHECK_DIRECTORY) {
     await go("sources");
@@ -73,10 +117,79 @@ try {
       await p.getByText(/440 records/).waitFor();
       await p.getByLabel("Search schools").fill("02M260");
       await p.getByText(/Clinton School Writers/).waitFor();
-      await p.getByLabel("Search schools").fill("");
+      const search = p.getByLabel("Search schools");
+      await search.fill("American Sign Language");
+      await p.getByText(/“47” The American/).waitFor();
+      assert(!(await p.locator("table").innerText()).includes("Â"));
+      await search.fill("nonexistentxxxxx");
+      await p.getByText("No matching schools").waitFor();
+      await search.fill("");
+      await btn("Next").click();
+      await btn("Previous").click();
+      await p.getByLabel("Borough").selectOption("BRONX");
+      await p.getByLabel("Order schools").selectOption({ index: 1 });
+      await p.getByLabel("Borough").selectOption("");
     }
   }
+  await go("review");
+  await p.getByLabel("Search records").fill("S102");
+  await p.getByLabel("Status", { exact: true }).selectOption("Open");
+  await p.getByLabel("Grade", { exact: true }).selectOption("7");
+  await p.getByLabel("Issue", { exact: true }).selectOption("Grade mismatch");
+  await p.getByLabel("Sort by").selectOption("Name");
+  await p.getByText("1 record", { exact: true }).waitFor();
+  async function download(locator, needle) {
+    const ready = p.waitForEvent("download");
+    await locator.click();
+    const file = await ready;
+    const { readFile } = await import("node:fs/promises");
+    assert((await readFile(await file.path(), "utf8")).includes(needle));
+  }
+  await download(btn("CSV"), "Theo Brooks");
+  await p.getByLabel("Search records").fill("zzz");
+  await p.getByText(/No matching records/).waitFor();
+  await go("relationships/S101");
+  await p.locator(".map button").last().click();
+  await p.getByText(/Data lineage · Payment/).waitFor();
+  await p.getByRole("link", { name: /Avery Hill/ }).click();
+  await p.waitForURL(base + "#relationships/S107");
+  await go("architecture");
+  await download(
+    p.getByText("Download architecture notes"),
+    "EnrollmentRecord",
+  );
+  await audit("architecture");
+  await btn("Guided tour").click();
+  await btn("Next").click();
+  await btn("Next").click();
+  await btn("Finish").click();
+  await btn("Reset demo").click();
+  await btn("Restart demo").click();
+  await btn("Sync changes").waitFor();
+  await go("pipeline");
+  await p.getByText(/Checkpoint 1 of 3/).waitFor();
+  await p.keyboard.press("Control+k");
+  await p.getByRole("searchbox").waitFor();
+  await p.keyboard.press("Escape");
+  await p.getByRole("dialog").waitFor({ state: "hidden" });
+  await p.setViewportSize({ width: 768, height: 1024 });
+  for (const page of [
+    "overview",
+    "students",
+    "review",
+    "relationships",
+    "pipeline",
+    "architecture",
+  ]) {
+    await go(page);
+    await audit("tablet-" + page);
+  }
   await p.setViewportSize({ width: 375, height: 812 });
+  await btn("Menu").click();
+  await p.locator("aside nav a").first().click();
+  await go("review");
+  await btn("Search").click();
+  await p.keyboard.press("Escape");
   for (const name of [
     ...(process.env.CHECK_DIRECTORY ? ["sources"] : []),
     "relationships",

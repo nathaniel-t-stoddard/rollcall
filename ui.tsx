@@ -7,7 +7,7 @@ export const money = (c: number | null) =>
     : (c / 100).toLocaleString("en-US", {
         style: "currency",
         currency: "USD",
-        maximumFractionDigits: 0,
+        maximumFractionDigits: c % 100 ? 2 : 0,
       });
 export const status = (r: Row) =>
   !r.issues.length ? "Clear" : r.reviewed ? "Reviewed" : "Open";
@@ -70,6 +70,8 @@ export function Dialog({
   );
 }
 const advice: Record<string, string> = {
+  "Verify registration":
+    "Check the registrar export for invalid or conflicting records.",
   "Missing registration":
     "Ask the registrar to check alternate IDs before creating a registration.",
   "Grade mismatch":

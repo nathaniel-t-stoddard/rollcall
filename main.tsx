@@ -105,7 +105,10 @@ function Landing() {
           </div>
         </section>
         <footer>
-          Rollcall · Independent school demo{" "}
+          <span>Rollcall · Built by Nathaniel Stoddard</span>
+          <a href="https://github.com/nathaniel-t-stoddard/rollcall">
+            GitHub ↗
+          </a>
           <a href="#architecture">Technical overview ↗</a>
         </footer>
       </main>

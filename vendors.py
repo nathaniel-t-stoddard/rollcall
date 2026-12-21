@@ -26,10 +26,10 @@ def contracts(request: Request, after: int = 0, offset: int = 0):
     rows = read(request, 0) if not after else []
     if after:
         read(request, 0)
-    return dict(
-        items=rows[offset : offset + 5],
-        next=offset + 5 if offset + 5 < len(rows) else None,
-    )
+    return {
+        "items": rows[offset : offset + 5],
+        "next": offset + 5 if offset + 5 < len(rows) else None,
+    }
 
 
 @apps[1].get(paths[1])

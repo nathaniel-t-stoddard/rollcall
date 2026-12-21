@@ -8,5 +8,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["main.tsx", "provider.ts"]
+  "include": ["main.tsx", "provider.ts", "foundry.ts"]
 }

@@ -1,24 +1,56 @@
-// Proposed only. Requires generated tenant-specific types and OAuth configuration.
-// No live Foundry access was used. See ARCHITECTURE.md for the full migration plan.
-import { createClient } from "@osdk/client";
-import { createPublicOauthClient } from "@osdk/oauth";
-import { EnrollmentRecord, setReviewStatus } from "@school/sdk";
+// PROPOSED. Excluded from tsc until a tenant generates @school/sdk.
+// Names, links, nullability and Action parameters must match Developer Console.
+import { EnrollmentRecord, Student, setReviewStatus } from "@school/sdk";
+import type { Osdk } from "@osdk/client";
+import { connect, foundryProvider, type Evidence } from "./foundry";
+import type { Snapshot } from "./provider";
 
-export async function connect(
-  url: string,
-  ontologyRid: string,
-  clientId: string,
+export async function tenant(
+  config: {
+    url: string;
+    ontologyRid: string;
+    clientId: string;
+    redirectUrl: string;
+    schoolId: string;
+    term: string;
+  },
+  map: (record: Osdk.Instance<EnrollmentRecord>) => Evidence,
+  metadata: () => Promise<Omit<Snapshot, "rows">>,
 ) {
-  const auth = createPublicOauthClient(clientId, url, location.origin + "/");
-  await auth.signIn();
-  const client = createClient(url, ontologyRid, auth);
+  const client = await connect(
+    config.url,
+    config.ontologyRid,
+    config.clientId,
+    config.redirectUrl,
+  );
+  const records = client(EnrollmentRecord).where({
+    schoolId: { $eq: config.schoolId },
+    term: { $eq: config.term },
+  });
   return {
-    records: () => client(EnrollmentRecord).asyncIter(),
-    review: (studentId: string, reviewed: boolean, expectedVersion: string) =>
-      client(setReviewStatus).applyAction({
-        studentId,
-        reviewed,
-        expectedVersion,
-      }),
+    provider: foundryProvider({
+      async page(token) {
+        const result = await records.fetchPage({
+          $pageSize: 50,
+          ...(token ? { $nextPageToken: token } : {}),
+        });
+        return {
+          data: result.data.map(map),
+          nextPageToken: result.nextPageToken,
+        };
+      },
+      metadata,
+      async review(input) {
+        await client(setReviewStatus).applyAction(input);
+      },
+    }),
+    async contracts(studentKey: string, token?: string) {
+      const student: Osdk.Instance<Student> =
+        await client(Student).fetchOne(studentKey);
+      return student.$link.contracts.fetchPage({
+        $pageSize: 25,
+        ...(token ? { $nextPageToken: token } : {}),
+      });
+    },
   };
 }

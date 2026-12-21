@@ -19,7 +19,7 @@ import {
   CircleHelp,
   ArrowRight,
 } from "lucide-react";
-import { api, type Snapshot } from "./provider";
+import { api as demo, type Provider, type Snapshot } from "./provider";
 import {
   Overview,
   Directory,
@@ -61,7 +61,13 @@ function pref(key: string) {
     return false;
   }
 }
-export default function Workspace({ route }: { route: string }) {
+export default function Workspace({
+  route,
+  provider: api = demo,
+}: {
+  route: string;
+  provider?: Provider;
+}) {
   const [path, id = ""] = route.split("/");
   let target = "";
   try {
@@ -87,20 +93,43 @@ export default function Workspace({ route }: { route: string }) {
     search("");
     menu(false);
   }
-  async function run(task: () => Promise<Snapshot>) {
+  const [retry, setRetry] = useState<(() => Promise<Snapshot>) | null>(null);
+  async function run(task: () => Promise<Snapshot>, retryTask = task) {
+    setRetry(null);
     wait(true);
     fail("");
     try {
       set(await task());
     } catch (e) {
+      setRetry(() => retryTask);
       fail((e as Error).message);
-      if (s && task !== api.reset) set(api.failed(s));
     } finally {
       wait(false);
     }
   }
   useEffect(() => {
-    void run(api.load);
+    let active = true;
+    wait(true);
+    fail("");
+    api
+      .load()
+      .then((data) => {
+        if (active) set(data);
+      })
+      .catch(() => {
+        if (active)
+          fail(
+            "Import unavailable. Retry, or reset the demo if saved records are damaged.",
+          );
+      })
+      .finally(() => {
+        if (active) wait(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  useEffect(() => {
     function keys(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -180,7 +209,7 @@ export default function Workspace({ route }: { route: string }) {
             <span>Reset demo</span>
           </button>
           <button
-            aria-label="Collapse navigation"
+            aria-label={mini ? "Expand navigation" : "Collapse navigation"}
             className="collapse"
             onClick={() => {
               collapse(!mini);
@@ -231,7 +260,10 @@ export default function Workspace({ route }: { route: string }) {
               <h1>{title}</h1>
               {page !== "sources" && (
                 <small role="status">
-                  {s?.history[0] ?? "Connecting to school systems…"}
+                  {s?.history[0] ??
+                    (busy
+                      ? "Connecting to school systems…"
+                      : "Import unavailable")}
                 </small>
               )}
             </div>
@@ -246,13 +278,16 @@ export default function Workspace({ route }: { route: string }) {
               </button>
             )}
           </div>
-          {page !== "sources" && error && (
+          {page !== "sources" && (error || s?.failedRun) && (
             <div role="alert">
-              {error}{" "}
+              {error ||
+                "Vendor request failed. The checkpoint and previous records are unchanged."}{" "}
               <button
                 className="btn"
                 disabled={busy}
-                onClick={() => run(() => (s ? api.sync(s) : api.reset()))}
+                onClick={() =>
+                  run(retry ?? (() => (s ? api.sync(s) : api.load())))
+                }
               >
                 Retry
               </button>
@@ -270,7 +305,12 @@ export default function Workspace({ route }: { route: string }) {
             <Pipeline
               s={s}
               busy={busy}
-              fail={() => run(() => api.sync(s, true))}
+              fail={() =>
+                run(
+                  () => api.sync(s, true),
+                  () => api.sync(s),
+                )
+              }
             />
           ) : page === "relationships" ? (
             <Relationships s={s} target={target} />

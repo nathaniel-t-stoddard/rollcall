@@ -52,14 +52,22 @@ async function read(source: Source, cfg: Config | null): Promise<School[]> {
     rows.some(
       (r) =>
         !r.dbn ||
-        !r.school_name ||
+        typeof r.school_name !== "string" ||
+        !r.school_name.trim() ||
+        r.total_students < 0 ||
         !r.borough ||
         !Number.isInteger(r.total_students),
     ) ||
     new Set(rows.map((r) => r.dbn)).size !== rows.length
   )
     throw Error("Invalid dataset");
-  return rows;
+  return rows.map((r) => ({
+    ...r,
+    school_name: r.school_name
+      .normalize("NFC")
+      .replace(/Â(?=[‘’“”–—…\u00a0])/gu, "")
+      .trim(),
+  }));
 }
 export default function SchoolExplorer() {
   const [source, choose] = useState<Source>("nyc"),
@@ -76,16 +84,26 @@ export default function SchoolExplorer() {
     [sort, order] = useState("Name"),
     [page, jump] = useState(0);
   useEffect(() => {
+    let active = true;
     get("config")
-      .then(configure)
-      .catch(() => configure({ neon: false, supabase: null }));
+      .then((c) => {
+        if (active) configure(c);
+      })
+      .catch(() => {
+        if (active) configure({ neon: false, supabase: null });
+      });
+    return () => {
+      active = false;
+    };
   }, [refresh]);
+  const activeConfig = source === "nyc" ? null : cfg;
   useEffect(() => {
     let valid = true;
     const start = performance.now();
     set(undefined);
     fail(false);
-    read(source, cfg)
+    if (source !== "nyc" && !activeConfig) return;
+    read(source, activeConfig)
       .then((rows) => {
         if (valid)
           set({ source, rows, ms: Math.round(performance.now() - start) });
@@ -96,7 +114,7 @@ export default function SchoolExplorer() {
     return () => {
       valid = false;
     };
-  }, [source, refresh]);
+  }, [source, refresh, activeConfig]);
   const rows = data?.source === source ? data.rows : [];
   const visible = rows
     .filter(
@@ -150,7 +168,9 @@ export default function SchoolExplorer() {
               <b>{sources[k][0]}</b>
               <small>
                 {!available
-                  ? "Not configured"
+                  ? cfg
+                    ? "Not configured"
+                    : "Checking configuration…"
                   : source === k
                     ? error
                       ? "Query failed"
@@ -172,7 +192,7 @@ export default function SchoolExplorer() {
                 ? "No data returned"
                 : rows.length
                   ? rows.length +
-                    " records · " +
+                    (rows.length === 1 ? " record · " : " records · ") +
                     data?.ms +
                     " ms including transfer"
                   : "Requesting records…"}

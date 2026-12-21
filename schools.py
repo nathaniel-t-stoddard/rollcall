@@ -1,6 +1,8 @@
 """Read-only directory adapters and an explicit, idempotent import command."""
 
 import os
+import re
+import unicodedata
 from functools import lru_cache
 from time import monotonic
 
@@ -21,6 +23,12 @@ schools = Table(
 cache = (0, [])
 
 
+def clean_name(name):
+    # Source exports sometimes leave a stray UTF-8 lead marker before
+    # Windows punctuation. Keep genuine accented letters intact.
+    return unicodedata.normalize("NFC", re.sub(r"Â(?=[‘’“”–—… ])", "", name)).strip()
+
+
 def directory():
     global cache
     if cache[0] > monotonic():
@@ -36,12 +44,12 @@ def directory():
     )
     res.raise_for_status()
     rows = [
-        dict(
-            dbn=r["dbn"].strip(),
-            school_name=r["school_name"].strip(),
-            borough=(r.get("borough") or "").strip().upper() or "UNREPORTED",
-            total_students=int(r["total_students"]),
-        )
+        {
+            "dbn": r["dbn"].strip(),
+            "school_name": clean_name(r["school_name"]),
+            "borough": (r.get("borough") or "").strip().upper() or "UNREPORTED",
+            "total_students": int(r["total_students"]),
+        }
         for r in res.json()
     ]
     if (
@@ -71,7 +79,7 @@ def engine(url):
 def query(db):
     with db.connect() as conn:
         return [
-            dict(row)
+            {**row, "school_name": clean_name(row["school_name"])}
             for row in conn.execute(
                 select(schools).order_by(schools.c.dbn).limit(1000)
             ).mappings()

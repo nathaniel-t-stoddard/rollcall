@@ -83,12 +83,12 @@ export function Overview({ s }: { s: Snapshot }) {
                 aria-label={
                   b.label +
                   " · " +
-                  b.rows.length +
-                  " records · " +
+                  quantity(b.rows.length, "record") +
+                  " · " +
                   b.rows.filter((x) => status(x) === "Open").length +
                   " open"
                 }
-                title={b.label + " · " + b.rows.length + " students"}
+                title={b.label + " · " + quantity(b.rows.length, "student")}
               >
                 <b>{b.rows.length}</b>
                 <div style={{ height: (125 * b.rows.length) / max }}>
@@ -198,6 +198,7 @@ export function Directory({
     "Grade mismatch",
     "Deposit pending",
     "Verify deposit",
+    "Verify registration",
   ];
   const [issue, change] = useState(types.includes(target) ? target : "All");
   const list = s.rows
@@ -246,7 +247,14 @@ export function Directory({
                 x.depositCents,
                 status(x),
                 x.issues.join(" / "),
-              ].join(","),
+              ]
+                .map((v) => {
+                  const value = String(v ?? "");
+                  return /[",\r\n]/.test(value)
+                    ? '"' + value.replaceAll('"', '""') + '"'
+                    : value;
+                })
+                .join(","),
             ),
           ].join("\n"),
         ],
@@ -473,6 +481,9 @@ export function Relationships({ s, target }: { s: Snapshot; target: string }) {
     </>
   );
 }
+function quantity(n: number, noun: string, plural = noun + "s") {
+  return n + " " + (n === 1 ? noun : plural);
+}
 export function Pipeline({
   s,
   fail,
@@ -496,7 +507,7 @@ export function Pipeline({
         }
       </div>
       <div className="sources">
-        {s.metrics.map((m, i) => (
+        {(s.failedRun ?? s.metrics).map((m, i) => (
           <article key={i}>
             <div className="between">
               <Database />
@@ -505,11 +516,35 @@ export function Pipeline({
             <h2>{["Admissions", "Registrar", "Finance"][i]}</h2>
             <code>GET /{["contracts", "students", "payments"][i]}</code>
             <p>
-              {m.rows} rows · {m.pages} pages · {m.retries} retries
+              <strong>
+                {m.failed
+                  ? "Latest request failed"
+                  : s.failedRun
+                    ? "Latest request succeeded · batch withheld"
+                    : "Latest sync succeeded"}
+              </strong>
+              <br />
+              {quantity(m.rows, "row")} · {quantity(m.pages, "page")} ·{" "}
+              {quantity(m.retries, "retry", "retries")}
             </p>
             <small>
-              HTTP {m.codes.join(" → ")} · {m.ms} ms
+              {m.codes.length
+                ? "HTTP " + m.codes.join(" → ")
+                : "No HTTP response"}{" "}
+              · {m.ms} ms
             </small>
+            {s.failedRun && (
+              <div className="previous">
+                Last successful sync · checkpoint {s.cursor}
+                <small>
+                  HTTP {s.metrics[i].codes.join(" → ")} ·{" "}
+                  {quantity(s.metrics[i].rows, "row")}
+                  {s.lastSuccess
+                    ? " · " + new Date(s.lastSuccess).toLocaleTimeString()
+                    : ""}
+                </small>
+              </div>
+            )}
           </article>
         ))}
       </div>
@@ -524,7 +559,7 @@ export function Pipeline({
         </article>
         <article>
           <h2>Initial import quality</h2>
-          <p>{s.stats.duplicates} duplicate merged</p>
+          <p>{quantity(s.stats.duplicates, "duplicate")} merged</p>
           {s.stats.rejected.map((x) => (
             <p key={x}>{x}</p>
           ))}
@@ -561,25 +596,106 @@ export function Architecture() {
           Explore the object model <ArrowRight />
         </a>
       </article>
-      <article>
-        <div className="eyebrow">Proposed migration · untested</div>
+      <article className="migration">
+        <div className="eyebrow">
+          Proposed migration · no live Foundry connection
+        </div>
         <h2>Palantir Foundry and OSDK</h2>
         <p>
-          Publish the reconciled records through Foundry transforms. Link
-          Household, Student, Contract, Registration and Payment object types.
-          Replace the demo provider with authenticated OSDK reads and a
-          permissioned review Action that verifies the source version and writes
-          an audit event.
+          The running workspace uses synthetic records and local reviews. The
+          directory reads real public data. The design below requires a
+          configured Foundry tenant.
         </p>
+        <h3>Ingest and publish</h3>
         <p>
-          Enrollment reviews use synthetic data and browser-local state. The
-          school directory uses real public data. There is no live Foundry
-          connection.
+          Land each vendor response with its cursor, school, term and extraction
+          time. Python transforms validate IDs and amounts, quarantine conflicts
+          and join evidence into versioned enrollment records. Publish the batch
+          before advancing its cursors.
         </p>
-        <a href="/architecture.md" download className="btn">
-          <Download />
-          Download architecture notes
-        </a>
+        <h3>Ontology objects and links</h3>
+        <p>
+          Scope keys by school. Include the term in enrollment and evidence
+          keys.
+        </p>
+        <dl>
+          {[
+            ["Household · householdId", "Family name → students"],
+            [
+              "Student · studentId",
+              "Name → household, enrollments and contracts",
+            ],
+            ["Contract · contractId", "Signed status and grade → student"],
+            ["Registration · registrationId", "Registered grade → student"],
+            ["Payment · paymentId", "Deposit cents → contract"],
+            [
+              "EnrollmentRecord · recordId",
+              "Issues and source version → student, evidence and sync run",
+            ],
+            [
+              "SyncRun · runId",
+              "Cursors, status and retry counts → published records",
+            ],
+            [
+              "ReviewEvent · eventId",
+              "Actor, timestamp and decision → enrollment",
+            ],
+          ].map(([name, fields]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{fields}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3>Query with the TypeScript OSDK</h3>
+        <p>
+          Register an OAuth 2.0 public client with Authorization Code and PKCE.
+          Generate the school SDK in Developer Console. Inject the authenticated
+          provider into React. These examples use proposed object and link
+          names.
+        </p>
+        <pre tabIndex={0} aria-label="Proposed OSDK example">
+          <code>{`const records = client(EnrollmentRecord)
+  .where({ schoolId: { $eq: schoolId } });
+const page = await records.fetchPage({
+  $pageSize: 50,
+  $nextPageToken: token
+});
+
+const student: Osdk.Instance<Student> =
+  await client(Student).fetchOne(studentKey);
+const contracts = await student.$link
+  .contracts.fetchPage({ $pageSize: 25 });`}</code>
+        </pre>
+        <h3>Govern the review decision</h3>
+        <p>
+          Allow school-scoped readers to inspect evidence. Only reviewers may
+          run the Action. Check the current source version on the server, reject
+          stale decisions and append an audit event with the authenticated
+          actor. Keep vendor records read-only.
+        </p>
+        <pre tabIndex={0} aria-label="Proposed review Action">
+          <code>{`await client(setReviewStatus).applyAction({
+  recordId, reviewed, expectedVersion
+});`}</code>
+        </pre>
+        <p>
+          The provider boundary compiles against the installed SDK libraries.
+          Generated types, sign-in, permissions and Actions still need tenant
+          validation.
+        </p>
+        <div className="flex">
+          <a href="/architecture.md" download className="btn">
+            <Download />
+            Download architecture notes
+          </a>
+          <a
+            className="textlink"
+            href="https://github.com/nathaniel-t-stoddard/rollcall"
+          >
+            GitHub repository ↗
+          </a>
+        </div>
       </article>
     </>
   );

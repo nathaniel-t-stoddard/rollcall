@@ -24,6 +24,9 @@ jobs:
           cache: pip
       - run: npm ci
       - run: python -m pip install -r requirements.txt
+      - run: npm run lint
+      - run: node --experimental-strip-types --test provider.test.mjs
+      - run: cmp ARCHITECTURE.md public/architecture.md
       - run: npm run build
       - run: python -m unittest -v
       - run: npx playwright install --with-deps chromium
