@@ -4,7 +4,7 @@
 
 [Live demo](https://nathaniel-stoddard.com/rollcall) · [Guided tour](https://nathaniel-stoddard.com/rollcall#tour) · [Architecture and Foundry migration](ARCHITECTURE.md) · [Automated checks](../../actions/workflows/ci.yml)
 
-![Rollcall dashboard showing 12 signed contracts, 7 cases for review and 5 clear records](docs/images/overview.png)
+![Rollcall dashboard showing 32 signed contracts, 13 cases for review and 19 clear records](docs/images/overview.png)
 
 ## Try a two-minute investigation
 
@@ -106,7 +106,7 @@ The standalone API path is /api. On the portfolio it is /rollcall/api. The direc
 1. Trim student IDs, uppercase them and normalize S-104 to S104. Never join on names. Only signed contracts enter the queue. The household crosswalk and contract/payment identifiers are demo mappings.
 2. Validate grades from 1 through 12 and parse USD to integer cents. Merge equal duplicates. Quarantine malformed values and conflicting duplicates instead of choosing the last value. An invalid registrar value requires verification. A missing registration or grade mismatch is a separate issue. Unknown money never means zero.
 3. Count each signed student once. A student can have two issues. A reviewed discrepancy stays visible under Reviewed. Known deposits exclude unverified amounts. Filter before exporting CSV.
-4. The initial import produces 12 records, seven open and five clear, with $10,000 known deposits. The scripted updates resolve S101’s registration and S104’s deposit. After both, a fresh demo has five open and $11,000 known deposits.
+4. The initial import produces 32 records in 18 households, 13 open and 19 clear, with $27,000 known deposits. Each household has one family payment that covers every child’s deposit. The scripted updates resolve S101’s registration and S104’s deposit. After both, a fresh demo has 11 open and $28,000 known deposits.
 
 ## REST, validation and recovery
 

@@ -1,46 +1,174 @@
 [
   {
     "studentId": "S102",
-    "grade": 6
+    "grade": 6,
+    "homeroom": "6B",
+    "registeredOn": "2026-04-22"
   },
   {
     "studentId": "S104",
-    "grade": 9
+    "grade": 9,
+    "homeroom": "9A",
+    "registeredOn": "2026-04-24"
   },
   {
     "studentId": "S105",
-    "grade": 11
+    "grade": 11,
+    "homeroom": "11C",
+    "registeredOn": "2026-04-25"
   },
   {
     "studentId": "S107",
-    "grade": 6
+    "grade": 6,
+    "homeroom": "6A",
+    "registeredOn": "2026-04-27"
   },
   {
     "studentId": "S108",
-    "grade": 7
+    "grade": 7,
+    "homeroom": "7B",
+    "registeredOn": "2026-04-28"
   },
   {
     "studentId": "S109",
-    "grade": 8
+    "grade": 8,
+    "homeroom": "8A",
+    "registeredOn": "2026-04-29"
   },
   {
     "studentId": "S110",
-    "grade": 9
+    "grade": 9,
+    "homeroom": "9A",
+    "registeredOn": "2026-04-20"
   },
   {
     "studentId": "S111",
-    "grade": 10
+    "grade": 10,
+    "homeroom": "10B",
+    "registeredOn": "2026-04-21"
   },
   {
     "studentId": "S112",
-    "grade": 11
+    "grade": 11,
+    "homeroom": "11A",
+    "registeredOn": "2026-04-22"
   },
   {
     "studentId": "S102",
-    "grade": 6
+    "grade": 6,
+    "homeroom": "6B",
+    "registeredOn": "2026-04-22"
   },
   {
     "studentId": "",
     "grade": 7
+  },
+  {
+    "studentId": "S114",
+    "grade": 9,
+    "homeroom": "9B",
+    "registeredOn": "2026-04-24"
+  },
+  {
+    "studentId": "S115",
+    "grade": 11,
+    "homeroom": "11B",
+    "registeredOn": "2026-04-25"
+  },
+  {
+    "studentId": "S116",
+    "grade": 6,
+    "homeroom": "6C",
+    "registeredOn": "2026-04-26"
+  },
+  {
+    "studentId": "S117",
+    "grade": 8,
+    "homeroom": "8B",
+    "registeredOn": "2026-04-27"
+  },
+  {
+    "studentId": "S118",
+    "grade": 11,
+    "homeroom": "11C",
+    "registeredOn": "2026-04-28"
+  },
+  {
+    "studentId": "S120",
+    "grade": 7,
+    "homeroom": "7A",
+    "registeredOn": "2026-04-20"
+  },
+  {
+    "studentId": "S121",
+    "grade": 6,
+    "homeroom": "6A",
+    "registeredOn": "2026-04-21"
+  },
+  {
+    "studentId": "S122",
+    "grade": 9,
+    "homeroom": "9C",
+    "registeredOn": "2026-04-22"
+  },
+  {
+    "studentId": "S123",
+    "grade": 10,
+    "homeroom": "10A",
+    "registeredOn": "2026-04-23"
+  },
+  {
+    "studentId": "S124",
+    "grade": 8,
+    "homeroom": "8C",
+    "registeredOn": "2026-04-24"
+  },
+  {
+    "studentId": "S126",
+    "grade": 7,
+    "homeroom": "7C",
+    "registeredOn": "2026-04-26"
+  },
+  {
+    "studentId": "S127",
+    "grade": 11,
+    "homeroom": "11B",
+    "registeredOn": "2026-04-27"
+  },
+  {
+    "studentId": "S128",
+    "grade": 8,
+    "homeroom": "8A",
+    "registeredOn": "2026-04-28"
+  },
+  {
+    "studentId": "S129",
+    "grade": 8,
+    "homeroom": "8B",
+    "registeredOn": "2026-04-29"
+  },
+  {
+    "studentId": "S130",
+    "grade": 10,
+    "homeroom": "10C",
+    "registeredOn": "2026-04-20"
+  },
+  {
+    "studentId": "S131",
+    "grade": 7,
+    "homeroom": "7A",
+    "registeredOn": "2026-04-21"
+  },
+  {
+    "studentId": "S132",
+    "grade": 9,
+    "homeroom": "9A",
+    "registeredOn": "2026-04-22"
+  },
+  {
+    "studentId": "S133",
+    "grade": 6,
+    "homeroom": "6B",
+    "registeredOn": "2026-04-23"
   }
 ]

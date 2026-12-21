@@ -55,16 +55,24 @@ async def school_data(source):
 
 app = FastAPI()
 households = [
-    ("H01", "Chen", [101, 107]),
-    ("H02", "Brooks", [102]),
+    ("H01", "Chen", [101, 107, 114]),
+    ("H02", "Brooks", [102, 115]),
     ("H03", "Bell", [103]),
-    ("H04", "Patel", [104, 110]),
+    ("H04", "Patel", [104, 110, 116]),
     ("H05", "Wells", [105]),
-    ("H06", "Park", [106]),
-    ("H07", "Diaz", [108]),
+    ("H06", "Park", [106, 117]),
+    ("H07", "Diaz", [108, 118, 119]),
     ("H08", "Greene", [109]),
     ("H09", "Ross", [111]),
-    ("H10", "Lane", [112]),
+    ("H10", "Lane", [112, 120]),
+    ("H11", "Okafor", [121, 122]),
+    ("H12", "Nguyen", [123, 124, 125]),
+    ("H13", "Morales", [126]),
+    ("H14", "Kim", [127, 128]),
+    ("H15", "Foster", [129]),
+    ("H16", "Haddad", [130, 131]),
+    ("H17", "Silva", [132]),
+    ("H18", "Johansson", [133]),
 ]
 
 
@@ -186,8 +194,13 @@ async def sync(
         for r in rows:
             hid, name = lookup[r["studentId"]]
             n = r["studentId"][1:]
+            # One contract per student; one family payment covers every child's deposit in a household.
             r.update(
-                householdId=hid, household=name, contractId=f"C-{n}", paymentId=f"P-{n}"
+                householdId=hid,
+                household=name,
+                contractId=f"C-{n}",
+                registrationId=f"R-{n}" if r["sisGrade"] is not None else None,
+                paymentId=f"PAY-{hid[1:]}",
             )
     else:
         rows = []

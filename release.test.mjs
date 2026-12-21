@@ -12,7 +12,7 @@ try {
   await p.goto(url + "#pipeline");
   await p.getByText(/Checkpoint 1 of 3/).waitFor();
   await p.evaluate(() => {
-    const key = "rollcall-demo-v3";
+    const key = "rollcall-demo-v4";
     const s = JSON.parse(localStorage.getItem(key));
     delete s.lastSuccess;
     for (const m of s.metrics) delete m.failed;
@@ -36,7 +36,7 @@ try {
   await p.getByText(/Invalid source data/).waitFor();
   assert.equal(
     await p.evaluate(
-      () => JSON.parse(localStorage.getItem("rollcall-demo-v3")).cursor,
+      () => JSON.parse(localStorage.getItem("rollcall-demo-v4")).cursor,
     ),
     2,
   );

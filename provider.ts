@@ -15,6 +15,14 @@ const row = z.object({
   depositCents: count.nullable(),
   issues: z.array(text),
   reviewed: z.boolean().optional(),
+  // Source-record details. Optional so a record without them still loads.
+  registrationId: text.nullish(),
+  guardian: text.nullish(),
+  signedOn: text.nullish(),
+  homeroom: text.nullish(),
+  registeredOn: text.nullish(),
+  method: text.nullish(),
+  paidOn: text.nullish(),
 });
 const metric = z.object({
   pages: count,
@@ -60,7 +68,7 @@ export interface Provider {
   review(s: Snapshot, r: Row): Promise<Snapshot>;
   reset(): Promise<Snapshot>;
 }
-const key = "rollcall-demo-v3";
+const key = "rollcall-demo-v4";
 // A tab that read an older snapshot must not overwrite a later review or sync.
 // This is a best-effort stale-write guard, not a multi-user transaction.
 const originals = new WeakMap<Snapshot, string>();
@@ -118,7 +126,19 @@ function applyDelta(s: Snapshot, raw: unknown): Snapshot {
     else if (sisGrade !== r.contractGrade) issues.push("Grade mismatch");
     if (depositCents === null) issues.push("Verify deposit");
     else if (!depositCents) issues.push("Deposit pending");
-    return { ...r, sisGrade, depositCents, issues, reviewed: false };
+    const today = new Date().toISOString().slice(0, 10);
+    return {
+      ...r,
+      sisGrade,
+      depositCents,
+      issues,
+      reviewed: false,
+      ...(registration && {
+        registrationId: "R-" + r.studentId.slice(1),
+        registeredOn: today,
+      }),
+      ...(payment && { paidOn: today }),
+    };
   });
   return snapshot.parse({
     ...s,

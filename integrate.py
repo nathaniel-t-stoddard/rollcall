@@ -19,6 +19,17 @@ def cents(row):
     return value
 
 
+def detail(row, key, pattern=r"[^\x00-\x1f]{1,40}"):
+    """Optional descriptive field: kept when well formed, dropped otherwise. It never blocks a record."""
+    value = row.get(key)
+    if isinstance(value, str) and re.fullmatch(pattern, value.strip()):
+        return value.strip()
+    return None
+
+
+DATE = r"\d{4}-\d{2}-\d{2}"
+
+
 def reconcile(contracts, sis, payments, stats):
     def index(source, rows, key, parse):
         values, blocked = {}, set()
@@ -50,7 +61,13 @@ def reconcile(contracts, sis, payments, stats):
         name, status = r["name"].strip(), r["status"].strip().lower()
         if not name or not status:
             raise ValueError("missing name or status")
-        return name, grade(r), status
+        return name, grade(r), status, detail(r, "guardian"), detail(r, "signedOn", DATE)
+
+    def registration(r):
+        return grade(r), detail(r, "homeroom", r"[0-9]{1,2}[A-Z]"), detail(r, "registeredOn", DATE)
+
+    def payment(r):
+        return cents(r), detail(r, "method", "ACH|Card|Check|Wire"), detail(r, "paidOn", DATE)
 
     signed, _ = index(
         "Admissions",
@@ -58,13 +75,14 @@ def reconcile(contracts, sis, payments, stats):
         "studentId",
         contract,
     )
-    grades, invalid = index("Registrar", sis, "studentId", grade)
-    money, _ = index("Finance", payments, "reference", cents)
+    grades, invalid = index("Registrar", sis, "studentId", registration)
+    money, _ = index("Finance", payments, "reference", payment)
     result = []
-    for sid, (name, target, status) in signed.items():
+    for sid, (name, target, status, guardian, signed_on) in signed.items():
         if status != "signed":
             continue
-        actual, paid = grades.get(sid), money.get(sid)
+        actual, homeroom, registered_on = grades.get(sid, (None, None, None))
+        paid, method, paid_on = money.get(sid, (None, None, None))
         issues = []
         if sid in invalid:
             issues.append("Verify registration")
@@ -84,6 +102,12 @@ def reconcile(contracts, sis, payments, stats):
                 "sisGrade": actual,
                 "depositCents": paid,
                 "issues": issues,
+                "guardian": guardian,
+                "signedOn": signed_on,
+                "homeroom": homeroom,
+                "registeredOn": registered_on,
+                "method": method,
+                "paidOn": paid_on,
             }
         )
     return result

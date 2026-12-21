@@ -8,7 +8,7 @@ const a = {
   householdId: "H01",
   household: "Chen",
   contractId: "C-101",
-  paymentId: "P-101",
+  paymentId: "PAY-01",
   contractGrade: 6,
   sisGrade: null,
   depositCents: 100000,

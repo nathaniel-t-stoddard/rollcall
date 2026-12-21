@@ -45,7 +45,7 @@ const tour = [
   ],
   [
     "Follow a household",
-    "Select Maya Chen’s household and follow the link to Avery Hill. Choose a payment or registration to inspect its source.",
+    "Select Maya Chen’s household and follow the link to Avery Chen. Choose a payment or registration to inspect its source.",
     "relationships/S101",
   ],
   [

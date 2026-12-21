@@ -69,7 +69,7 @@ try {
     await p.locator("main h1").waitFor();
   }
   await go("overview");
-  for (const [i, n] of ["12", "7", "5", "$10,000"].entries())
+  for (const [i, n] of ["32", "13", "19", "$27,000"].entries())
     assert((await p.locator("main a").nth(i).innerText()).includes(n));
   await p.keyboard.press("Control+k");
   await p.getByRole("searchbox").fill("S102");
@@ -99,7 +99,7 @@ try {
     .first()
     .waitFor();
   await go("overview");
-  assert.match(await p.locator("main").innerText(), /11,000/);
+  assert.match(await p.locator("main").innerText(), /28,000/);
   await btn("Toggle color theme").click();
   await audit("dark");
   await go("review");
@@ -151,7 +151,7 @@ try {
   await go("relationships/S101");
   await p.locator(".map button").last().click();
   await p.getByText(/Data lineage · Payment/).waitFor();
-  await p.getByRole("link", { name: /Avery Hill/ }).click();
+  await p.getByRole("link", { name: /Avery Chen/ }).click();
   await p.waitForURL(base + "#relationships/S107");
   await go("architecture");
   await download(
