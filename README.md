@@ -58,7 +58,7 @@ flowchart LR
 The local stack runs three FastAPI vendor simulators and a gateway on separate ports. Vercel runs the same vendor apps through HTTPX’s in-process ASGI transport. The [Foundry design](ARCHITECTURE.md) maps this workflow to linked objects and a governed review Action. The provider bridge has mock tests. Generated SDK bindings require a Foundry tenant. The live enrollment demo uses REST.
 
 <details>
-<summary>Student evidence and pipeline screenshots</summary>
+<summary>Student review screenshots</summary>
 
 ![Student review with a grade discrepancy](docs/images/students.png)
 ![Student roster and source records in dark mode](docs/images/dark.png)
