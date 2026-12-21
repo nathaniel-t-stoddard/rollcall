@@ -6,7 +6,7 @@
 
 ![Rollcall dashboard showing 32 signed contracts, 13 cases for review and 19 clear records](docs/images/overview.png)
 
-## Try a two-minute investigation
+## Try a three-minute investigation
 
 1. Open the [review queue](https://nathaniel-stoddard.com/rollcall#review). Compare Leo Patel’s zero-dollar deposit with Luca Diaz’s invalid amount. Only the former is a known zero.
 2. Search for **S102** with Ctrl/⌘ + K. The contract and registrar disagree on grade. Mark the case reviewed and reload. The decision persists while the source evidence stays intact.
