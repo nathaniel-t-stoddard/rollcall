@@ -167,7 +167,7 @@ export function Overview({ s }: { s: Snapshot }) {
       <div className="grid">
         <article>
           <div className="between">
-            <h2>Enrollment mix</h2>
+            <h2>Enrollment Mix</h2>
             <Select
               label="Group enrollment"
               value={by}
@@ -222,7 +222,7 @@ export function Overview({ s }: { s: Snapshot }) {
           </div>
         </article>
         <article>
-          <h2>Review status</h2>
+          <h2>Review Status</h2>
           <div
             className="ring"
             style={{
@@ -252,24 +252,30 @@ export function Overview({ s }: { s: Snapshot }) {
       </div>
       <article>
         <div className="between">
-          <h2>Needs review</h2>
-          <a className="textlink" href="#review">
-            Open queue ({open.length}) <ArrowRight />
+          <h2>Needs Review</h2>
+          <a className="pill-link" href="#review">
+            Open queue <b>{open.length}</b> <ArrowRight />
           </a>
         </div>
-        {open.slice(0, 5).map((r) => (
-          <a className="line" key={r.studentId} href={"#review/" + r.studentId}>
-            <Person r={r} />
-            <span className="chips">
-              {r.issues.map((i) => (
-                <span className="chip" key={i}>
-                  {i}
-                </span>
-              ))}
-            </span>
-            <ChevronRight />
-          </a>
-        ))}
+        <div className="list">
+          {open.slice(0, 5).map((r) => (
+            <a
+              className="line"
+              key={r.studentId}
+              href={"#review/" + r.studentId}
+            >
+              <Person r={r} />
+              <span className="chips">
+                {r.issues.map((i) => (
+                  <span className="chip" key={i}>
+                    {i}
+                  </span>
+                ))}
+              </span>
+              <ChevronRight />
+            </a>
+          ))}
+        </div>
         {!open.length && <p>All cases reviewed.</p>}
       </article>
     </>
@@ -1076,7 +1082,7 @@ export function Pipeline({
       </div>
       <article className="stepper">
         <div className="between">
-          <h2>Incremental sync</h2>
+          <h2>Incremental Sync</h2>
           <small>
             {
               [
@@ -1203,7 +1209,7 @@ export function Pipeline({
       </div>
       <div className="grid">
         <article>
-          <h2>Execution history</h2>
+          <h2>Execution History</h2>
           {s.history.map((t, i) => (
             <div className="line" key={i}>
               {t}
@@ -1211,7 +1217,7 @@ export function Pipeline({
           ))}
         </article>
         <article>
-          <h2>Initial import quality</h2>
+          <h2>Initial Import Quality</h2>
           <div className="quality">
             <div>
               <strong>{s.stats.duplicates}</strong>
@@ -1242,7 +1248,7 @@ export function Architecture() {
     <>
       <article>
         <div className="eyebrow">Running today</div>
-        <h2>Three sources, one review queue</h2>
+        <h2>Three Sources, One Review Queue</h2>
         <p>
           FastAPI connects simulated admissions, registrar and finance services.
           On Vercel they share one function using in-process HTTP. Local

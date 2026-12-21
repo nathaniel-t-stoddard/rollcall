@@ -18,6 +18,19 @@ try {
   });
   const audit = async (name) => {
     await p.evaluate(() => document.fonts.ready);
+    // Let entrance animations (fades) finish; looping and scroll-driven ones never do.
+    await p.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter(
+            (a) =>
+              a.timeline instanceof DocumentTimeline &&
+              a.effect?.getTiming().iterations !== Infinity,
+          )
+          .map((a) => a.finished.catch(() => {})),
+      ),
+    );
     await p.waitForTimeout(250);
     if (process.env.SHOTS)
       await p.screenshot({ path: process.env.SHOTS + "/" + name + ".png" });
@@ -57,7 +70,7 @@ try {
   await p.getByRole("dialog").waitFor();
   await p.keyboard.press("Escape");
   await p.goto(base);
-  await p.getByText("Explore live demo").click();
+  await p.getByText("Explore live demo").first().click();
   await p.getByText("Known deposits").waitFor();
   await audit("overview");
   await choose("Group enrollment", "By issue");
@@ -74,8 +87,12 @@ try {
   await p.keyboard.press("Escape");
   await p.getByRole("listbox").waitFor({ state: "hidden" });
   await choose("Group enrollment", "By grade");
-  await btn("Collapse navigation").click();
-  await btn("Expand navigation").click();
+  await btn("Collapse sidebar").click();
+  // Collapsed: every item explains itself in a hover card.
+  await p.locator("aside .reset").hover();
+  assert.match(await p.locator(".side-hint").innerText(), /Reset demo/);
+  await p.locator(".side-top").hover();
+  await btn("Expand sidebar").click();
   for (const link of await p.locator("aside nav a").all()) {
     if (
       !process.env.CHECK_DIRECTORY &&

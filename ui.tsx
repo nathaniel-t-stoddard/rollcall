@@ -15,6 +15,29 @@ import {
   Info,
 } from "lucide-react";
 import type { Row, Snapshot } from "./provider";
+/** Set by the portfolio build: where the back arrow returns to. Empty in the standalone app. */
+export const backUrl: string = import.meta.env.VITE_BACK_URL ?? "";
+/**
+ * The Rollcall mark: an open book whose top page turns, with the gold marker
+ * bobbing above it. Purely decorative; the CSS pauses it for reduced motion.
+ */
+export function BrandMark({ size = 32 }: { size?: number }) {
+  return (
+    <svg
+      className="mark"
+      viewBox="0 0 40 40"
+      width={size}
+      height={size}
+      aria-hidden="true"
+    >
+      <rect width="40" height="40" rx="11" className="mark-bg" />
+      <path className="page left" d="M7 11Q14 11 19 15V31Q13 27 7 27Z" />
+      <path className="page right" d="M33 11Q26 11 21 15V31Q27 27 33 27Z" />
+      <path className="page turn" d="M33 11Q26 11 21 15V31Q27 27 33 27Z" />
+      <path className="spark" d="m17 8 3-4 3 4-3 4Z" />
+    </svg>
+  );
+}
 export const money = (c: number | null) =>
   c === null
     ? "Unverified"

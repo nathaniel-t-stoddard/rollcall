@@ -1,9 +1,12 @@
 import SchoolExplorer from "./SchoolExplorer";
 import { Database } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ChartNoAxesCombined,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ArrowLeft,
+  School,
   Users,
   Network,
   Search,
@@ -29,7 +32,7 @@ import {
   Relationships,
   Records,
 } from "./Views";
-import { Dialog, Person, status } from "./ui";
+import { BrandMark, Dialog, Person, backUrl, status } from "./ui";
 const pages = [
   ["overview", "Overview", ChartNoAxesCombined],
   ["review", "Review queue", Inbox],
@@ -40,6 +43,24 @@ const pages = [
   ["sources", "Data sources", Database],
   ["architecture", "Architecture", Layers],
 ] as const;
+// What each sidebar item does, shown in its hover card.
+const hints: Record<string, string> = {
+  overview: "Headline figures, enrollment mix and open cases",
+  review: "Students whose three records disagree",
+  students: "Sortable roster with status, grade and issue filters",
+  relationships: "Families, siblings and the payments they share",
+  records: "Contracts, registrations and payments by source",
+  pipeline: "Sync checkpoints, retries and data quality",
+  sources: "Run one school search against three backends",
+  architecture: "How the systems, API and Foundry fit together",
+  search: "Find a student, family, ID or page · Ctrl K",
+  tour: "A three-step walkthrough of the demo",
+  reset: "Clear reviews and reload the sample records",
+  collapse: "Hide labels to give the page more room",
+  expand: "Show the full navigation again",
+  back: "Return to Nathaniel Stoddard’s portfolio",
+};
+type Hint = { title: string; text: string; top: number; left: number };
 const tour = [
   [
     "Review a discrepancy",
@@ -96,6 +117,36 @@ export default function Workspace({
     show("");
     search("");
     menu(false);
+  }
+  const [hint, setHint] = useState<Hint | null>(null);
+  const hintTimer = useRef(0);
+  const nav = useRef<HTMLElement>(null);
+  const [mark, setMark] = useState<{ top: number; height: number } | null>(
+    null,
+  );
+  // Slide the highlight to the current page (and follow collapse/expand).
+  useLayoutEffect(() => {
+    const link = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    setMark(link ? { top: link.offsetTop, height: link.offsetHeight } : null);
+  }, [page, mini, open]);
+  // A hover card beside a sidebar item. Instant when collapsed, after a short pause otherwise.
+  function reveal(e: { target: EventTarget }) {
+    const el = (e.target as HTMLElement).closest<HTMLElement>("[data-hint]");
+    clearTimeout(hintTimer.current);
+    if (!el || window.innerWidth <= 900) return setHint(null);
+    const r = el.getBoundingClientRect();
+    const next = {
+      title: el.dataset.title ?? "",
+      text: hints[el.dataset.hint!] ?? "",
+      top: r.top + r.height / 2,
+      left: r.right + 12,
+    };
+    if (mini || hint) setHint(next);
+    else hintTimer.current = window.setTimeout(() => setHint(next), 450);
+  }
+  function conceal() {
+    clearTimeout(hintTimer.current);
+    setHint(null);
   }
   const [retry, setRetry] = useState<(() => Promise<Snapshot>) | null>(null);
   async function run(task: () => Promise<Snapshot>, retryTask = task) {
@@ -167,28 +218,75 @@ export default function Workspace({
           onClick={() => menu(false)}
         />
       )}
-      <aside>
-        <a className="brand" href="#">
-          <img src="/brand.svg" width="32" height="32" alt="" />
-          <span>Rollcall</span>
-        </a>
+      <aside
+        onPointerOver={reveal}
+        onPointerLeave={conceal}
+        onFocus={reveal}
+        onBlur={conceal}
+        onClick={conceal}
+      >
+        {backUrl && (
+          <a
+            className="back"
+            href={backUrl}
+            data-hint="back"
+            data-title="Back to portfolio"
+          >
+            <ArrowLeft />
+            <span>Portfolio</span>
+          </a>
+        )}
+        <div className="side-top">
+          <a className="brand" href="#" aria-label="Rollcall home">
+            <BrandMark />
+            <span>Rollcall</span>
+          </a>
+          <button
+            aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!mini}
+            className="collapse"
+            data-hint={mini ? "expand" : "collapse"}
+            data-title={mini ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => {
+              collapse(!mini);
+              toggle("mini", !mini);
+              conceal();
+            }}
+          >
+            {mini ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
+        </div>
         <button
           className="lookup"
           aria-label="Search workspace"
+          data-hint="search"
+          data-title="Search"
           onClick={() => show("search")}
         >
           <Search />
           <span>Search</span>
           <kbd>Ctrl K</kbd>
         </button>
-        <nav>
+        <nav ref={nav}>
+          {mark && (
+            <i
+              className="indicator"
+              aria-hidden="true"
+              style={{
+                transform: `translateY(${mark.top}px)`,
+                height: mark.height,
+              }}
+            />
+          )}
           {pages.map(([k, n, Icon]) => (
             <a
               key={k}
               href={"#" + k}
               onClick={close}
               aria-label={n}
-              title={n}
+              data-hint={k}
+              data-title={n}
+              className={"nav-" + k}
               aria-current={k === page ? "page" : undefined}
             >
               <Icon />
@@ -200,6 +298,9 @@ export default function Workspace({
         <div className="bottom">
           <button
             aria-label="Guided tour"
+            className="tour"
+            data-hint="tour"
+            data-title="Guided tour"
             onClick={() => {
               advance(0);
               show("tour");
@@ -208,23 +309,28 @@ export default function Workspace({
             <CircleHelp />
             <span>Guided tour</span>
           </button>
-          <button aria-label="Reset demo" onClick={() => show("reset")}>
+          <button
+            aria-label="Reset demo"
+            className="reset"
+            data-hint="reset"
+            data-title="Reset demo"
+            onClick={() => show("reset")}
+          >
             <RotateCcw />
             <span>Reset demo</span>
           </button>
-          <button
-            aria-label={mini ? "Expand navigation" : "Collapse navigation"}
-            className="collapse"
-            onClick={() => {
-              collapse(!mini);
-              toggle("mini", !mini);
-            }}
-          >
-            <PanelLeft />
-            <span>Collapse sidebar</span>
-          </button>
         </div>
       </aside>
+      {hint && (
+        <div
+          className="side-hint"
+          aria-hidden="true"
+          style={{ top: hint.top, left: hint.left }}
+        >
+          <strong>{hint.title}</strong>
+          <span>{hint.text}</span>
+        </div>
+      )}
       <div className="workspace">
         <header>
           <button
@@ -234,12 +340,29 @@ export default function Workspace({
           >
             {open ? <X /> : <Menu />}
           </button>
-          <strong>
-            {page === "sources" ? "School directory" : "Northfield School"}
-          </strong>
-          {page !== "sources" && <small>2026–27</small>}
+          <div className="school">
+            <span className="crest" aria-hidden="true">
+              {page === "sources" ? <School /> : "N"}
+            </span>
+            <span>
+              <strong>
+                {page === "sources"
+                  ? "NYC school directory"
+                  : "Northfield School"}
+              </strong>
+              <small>
+                {page === "sources"
+                  ? "Public data · NYC Open Data"
+                  : "Enrollment office · Grades 6–11"}
+              </small>
+            </span>
+            {page !== "sources" && (
+              <span className="term">2026–27 school year</span>
+            )}
+          </div>
           <span className="demo">
-            {page === "sources" ? "Public directory" : "Synthetic demo"}
+            <i />
+            {page === "sources" ? "Live public data" : "Synthetic demo"}
           </span>
           <button
             className="mobile"

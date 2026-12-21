@@ -61,7 +61,7 @@ The local stack runs three FastAPI vendor simulators and a gateway on separate p
 <summary>Student evidence and pipeline screenshots</summary>
 
 ![Student review with a grade discrepancy](docs/images/students.png)
-![Pipeline execution history and quality checks in dark mode](docs/images/dark.png)
+![Student roster and source records in dark mode](docs/images/dark.png)
 
 </details>
 
