@@ -32,7 +32,15 @@ import {
   Relationships,
   Records,
 } from "./Views";
-import { BrandMark, Dialog, Person, backUrl, status } from "./ui";
+import {
+  BrandMark,
+  Dialog,
+  Person,
+  SchoolCrest,
+  Tip,
+  backUrl,
+  status,
+} from "./ui";
 const pages = [
   ["overview", "Overview", ChartNoAxesCombined],
   ["review", "Review queue", Inbox],
@@ -227,17 +235,24 @@ export default function Workspace({
       >
         {backUrl && (
           <a
-            className="back"
+            className="back-mini"
             href={backUrl}
+            aria-label="Back to portfolio"
             data-hint="back"
             data-title="Back to portfolio"
           >
             <ArrowLeft />
-            <span>Portfolio</span>
           </a>
         )}
         <div className="side-top">
-          <a className="brand" href="#" aria-label="Rollcall home">
+          <a
+            className="brand"
+            href={backUrl || "#"}
+            aria-label={backUrl ? "Back to portfolio" : "Rollcall home"}
+            data-hint={backUrl ? "back" : undefined}
+            data-title={backUrl ? "Back to portfolio" : undefined}
+          >
+            {backUrl && <ArrowLeft className="back-arrow" />}
             <BrandMark />
             <span>Rollcall</span>
           </a>
@@ -341,10 +356,14 @@ export default function Workspace({
             {open ? <X /> : <Menu />}
           </button>
           <div className="school">
-            <span className="crest" aria-hidden="true">
-              {page === "sources" ? <School /> : "N"}
-            </span>
-            <span>
+            {page === "sources" ? (
+              <span className="crest public" aria-hidden="true">
+                <School />
+              </span>
+            ) : (
+              <SchoolCrest />
+            )}
+            <span className="school-name">
               <strong>
                 {page === "sources"
                   ? "NYC school directory"
@@ -357,12 +376,19 @@ export default function Workspace({
               </small>
             </span>
             {page !== "sources" && (
-              <span className="term">2026–27 school year</span>
+              <span className="term">
+                <small>School year</small>
+                <b>2026–27</b>
+              </span>
             )}
           </div>
           <span className="demo">
-            <i />
-            {page === "sources" ? "Live public data" : "Synthetic demo"}
+            {page === "sources" ? "Public data" : "Sample data"}
+            <Tip label={page === "sources" ? "public data" : "sample data"}>
+              {page === "sources"
+                ? "Live results from NYC Open Data, with timed copies of the same directory in Supabase and Neon."
+                : "Every student, family and payment here is made up. Reset demo restores the starting records."}
+            </Tip>
           </span>
           <button
             className="mobile"

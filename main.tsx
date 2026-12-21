@@ -87,16 +87,13 @@ function Landing() {
     <div className="landing">
       <header>
         <div className="flex">
-          {backUrl && (
-            <a
-              className="back-link"
-              href={backUrl}
-              aria-label="Back to portfolio"
-            >
-              <ArrowLeft />
-            </a>
-          )}
-          <a href="#" className="brand" aria-label="Rollcall home">
+          <a
+            href={backUrl || "#"}
+            className="brand"
+            aria-label={backUrl ? "Back to portfolio" : "Rollcall home"}
+            title={backUrl ? "Back to portfolio" : undefined}
+          >
+            {backUrl && <ArrowLeft className="back-arrow" />}
             <BrandMark size={36} />
             Rollcall
           </a>

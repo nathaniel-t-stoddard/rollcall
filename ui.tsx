@@ -38,6 +38,35 @@ export function BrandMark({ size = 32 }: { size?: number }) {
     </svg>
   );
 }
+/** Northfield School's crest: a north star over a ploughed field. Drawn for this demo. */
+export function SchoolCrest({ size = 40 }: { size?: number }) {
+  return (
+    <svg
+      className="crest-mark"
+      viewBox="0 0 40 44"
+      width={size}
+      height={size * 1.1}
+      aria-hidden="true"
+    >
+      <path
+        className="shield"
+        d="M4 4h32v16c0 11-8 18-16 21C12 38 4 31 4 20Z"
+      />
+      <path
+        className="rim"
+        d="M7.5 7.5h25V20c0 8.6-6 14.4-12.5 17.2C13.5 34.4 7.5 28.6 7.5 20Z"
+      />
+      <path
+        className="star"
+        d="M20 8.5l1.5 3.6 3.6 1.4-3.6 1.4-1.5 3.6-1.5-3.6-3.6-1.4 3.6-1.4Z"
+      />
+      <path
+        className="field"
+        d="M11.5 24.5Q20 20.5 28.5 24.5M12.5 28.5Q20 25 27.5 28.5M15 32.3Q20 29.6 25 32.3"
+      />
+    </svg>
+  );
+}
 export const money = (c: number | null) =>
   c === null
     ? "Unverified"
