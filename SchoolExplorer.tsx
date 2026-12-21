@@ -146,6 +146,10 @@ export default function SchoolExplorer() {
   const start = page * 10;
   const slowest = Math.max(1, ...Object.values(times));
   const pupils = rows.reduce((n, r) => n + r.total_students, 0);
+  const unlisted = rows.filter((r) => r.borough === "UNREPORTED").length;
+  const boroughs = new Set(
+    rows.map((r) => r.borough).filter((b) => b !== "UNREPORTED"),
+  ).size;
   return (
     <div className="directory">
       <div className="between">
@@ -225,8 +229,12 @@ export default function SchoolExplorer() {
             [
               MapPin,
               "Boroughs",
-              rows.length ? new Set(rows.map((r) => r.borough)).size : "—",
-              "All five NYC boroughs",
+              rows.length ? boroughs : "—",
+              unlisted
+                ? unlisted +
+                  (unlisted === 1 ? " school has" : " schools have") +
+                  " no borough listed"
+                : "Distinct NYC boroughs",
             ],
           ] as const
         ).map(([Icon, label, value, note]) => (
