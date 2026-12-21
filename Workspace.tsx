@@ -18,6 +18,7 @@ import {
   X,
   CircleHelp,
   ArrowRight,
+  FolderOpen,
 } from "lucide-react";
 import { api as demo, type Provider, type Snapshot } from "./provider";
 import {
@@ -26,6 +27,7 @@ import {
   Architecture,
   Pipeline,
   Relationships,
+  Records,
 } from "./Views";
 import { Dialog, Person, status } from "./ui";
 const pages = [
@@ -33,6 +35,7 @@ const pages = [
   ["review", "Review queue", Inbox],
   ["students", "Students", Users],
   ["relationships", "Relationships", Network],
+  ["records", "Records", FolderOpen],
   ["pipeline", "Pipeline", Workflow],
   ["sources", "Data sources", Database],
   ["architecture", "Architecture", Layers],
@@ -44,9 +47,9 @@ const tour = [
     "review/S102",
   ],
   [
-    "Follow a household",
-    "Select Maya Chen’s household and follow the link to Avery Chen. Choose a payment or registration to inspect its source.",
-    "relationships/S101",
+    "Follow a family",
+    "Open the Chen family. Their three children share one family payment. Choose a payment or registration to inspect its source.",
+    "relationships/H01",
   ],
   [
     "Recover from an outage",
@@ -68,7 +71,8 @@ export default function Workspace({
   route: string;
   provider?: Provider;
 }) {
-  const [path, id = ""] = route.split("/");
+  const [path, ...rest] = route.split("/");
+  const id = rest.join("/");
   let target = "";
   try {
     target = decodeURIComponent(id);
@@ -313,7 +317,9 @@ export default function Workspace({
               }
             />
           ) : page === "relationships" ? (
-            <Relationships s={s} target={target} />
+            <Relationships key={target} s={s} target={target} />
+          ) : page === "records" ? (
+            <Records key={target} s={s} target={target} />
           ) : (
             <Directory
               key={route}

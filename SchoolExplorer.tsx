@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Database, RefreshCw, Search } from "lucide-react";
+import {
+  ArrowUpRight,
+  Clock,
+  Database,
+  MapPin,
+  RefreshCw,
+  Rows3,
+  Search,
+  Users,
+} from "lucide-react";
+import { Select, Tip } from "./ui";
 
 type School = {
   dbn: string;
@@ -82,7 +92,8 @@ export default function SchoolExplorer() {
   const [q, search] = useState(""),
     [borough, filter] = useState(""),
     [sort, order] = useState("Name"),
-    [page, jump] = useState(0);
+    [page, jump] = useState(0),
+    [times, time] = useState<Partial<Record<Source, number>>>({});
   useEffect(() => {
     let active = true;
     get("config")
@@ -105,8 +116,11 @@ export default function SchoolExplorer() {
     if (source !== "nyc" && !activeConfig) return;
     read(source, activeConfig)
       .then((rows) => {
-        if (valid)
-          set({ source, rows, ms: Math.round(performance.now() - start) });
+        if (valid) {
+          const ms = Math.round(performance.now() - start);
+          set({ source, rows, ms });
+          time((t) => ({ ...t, [source]: ms }));
+        }
       })
       .catch(() => {
         if (valid) fail(true);
@@ -130,6 +144,8 @@ export default function SchoolExplorer() {
         : b.total_students - a.total_students,
     );
   const start = page * 10;
+  const slowest = Math.max(1, ...Object.values(times));
+  const pupils = rows.reduce((n, r) => n + r.total_students, 0);
   return (
     <div className="directory">
       <div className="between">
@@ -183,6 +199,77 @@ export default function SchoolExplorer() {
           );
         })}
       </div>
+      <div className="kpis">
+        {(
+          [
+            [
+              Rows3,
+              "Records returned",
+              rows.length ? rows.length.toLocaleString("en-US") : "—",
+              "Schools in the 2017 directory",
+            ],
+            [
+              Clock,
+              "Response time",
+              data?.source === source
+                ? data.ms.toLocaleString("en-US") + " ms"
+                : "—",
+              "Request to rendered rows, including transfer",
+            ],
+            [
+              Users,
+              "Students covered",
+              rows.length ? pupils.toLocaleString("en-US") : "—",
+              "Total enrollment across these schools",
+            ],
+            [
+              MapPin,
+              "Boroughs",
+              rows.length ? new Set(rows.map((r) => r.borough)).size : "—",
+              "All five NYC boroughs",
+            ],
+          ] as const
+        ).map(([Icon, label, value, note]) => (
+          <div className="panel kpi" key={label}>
+            <span className="kpi-label">
+              <Icon aria-hidden="true" />
+              {label}
+            </span>
+            <strong>{value}</strong>
+            <small>{note}</small>
+          </div>
+        ))}
+      </div>
+      <article className="compare">
+        <div className="between">
+          <h2 className="with-tip">
+            Backend comparison{" "}
+            <Tip label="the backend comparison">
+              The same directory query, timed in this browser for each source
+              you open. Select another source above to add its time.
+            </Tip>
+          </h2>
+          <small>Same 440-row query · lower is faster</small>
+        </div>
+        {(Object.keys(sources) as Source[]).map((k) => (
+          <div className="bar" key={k}>
+            <span>
+              {sources[k][0]}
+              <small>{sources[k][1]}</small>
+            </span>
+            <span className="track" aria-hidden="true">
+              {times[k] !== undefined && (
+                <i style={{ width: (100 * times[k]) / slowest + "%" }} />
+              )}
+            </span>
+            <b>
+              {times[k] !== undefined
+                ? times[k].toLocaleString("en-US") + " ms"
+                : "Not run yet"}
+            </b>
+          </div>
+        ))}
+      </article>
       <article>
         <div className="between">
           <div>
@@ -231,32 +318,40 @@ export default function SchoolExplorer() {
                   }}
                 />
               </label>
-              <select
-                aria-label="Borough"
+              <Select
+                label="Borough"
                 value={borough}
-                onChange={(e) => {
-                  filter(e.target.value);
+                onChange={(v) => {
+                  filter(v);
                   jump(0);
                 }}
-              >
-                <option value="">All boroughs</option>
-                {[...new Set(rows.map((r) => r.borough))].sort().map((x) => (
-                  <option key={x} value={x}>
-                    {x === "STATEN IS" ? "Staten Island" : x}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Order schools"
+                options={[
+                  ["", "All boroughs"],
+                  ...[...new Set(rows.map((r) => r.borough))]
+                    .sort()
+                    .map(
+                      (x) =>
+                        [
+                          x,
+                          x === "STATEN IS"
+                            ? "Staten Island"
+                            : x[0] + x.slice(1).toLowerCase(),
+                        ] as const,
+                    ),
+                ]}
+              />
+              <Select
+                label="Order schools"
                 value={sort}
-                onChange={(e) => {
-                  order(e.target.value);
+                onChange={(v) => {
+                  order(v);
                   jump(0);
                 }}
-              >
-                <option>Name</option>
-                <option>Largest first</option>
-              </select>
+                options={[
+                  ["Name", "Name A–Z"],
+                  ["Largest first", "Largest first"],
+                ]}
+              />
             </div>
             <table>
               <thead>

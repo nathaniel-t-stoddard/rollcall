@@ -38,15 +38,18 @@ try {
   await btn("Retry").click();
   await p.getByText(/Checkpoint 2 of 3/).waitFor();
   await p.goto(root + "#relationships/S101");
-  await p.getByLabel("Student", { exact: true }).selectOption("S102");
-  for (const node of await p.locator(".map button").all()) {
+  await p.getByRole("combobox", { name: "Family" }).click();
+  await p.getByRole("option", { name: /Brooks family/ }).click();
+  await p.waitForURL(root + "#relationships/H02");
+  for (const node of await p.locator(".tree button").all()) {
     await node.click();
     assert.equal(await node.getAttribute("aria-pressed"), "true");
   }
-  await p.getByText("View profile").click();
+  await p.getByRole("button", { name: /Theo Brooks/ }).click();
+  await p.getByText("Open student profile").click();
   await p.waitForURL(root + "#students/S102");
-  await p.getByText("Explore relationships").click();
-  await p.waitForURL(root + "#relationships/S102");
+  await p.getByText("See how the family’s records connect").click();
+  await p.waitForURL(root + "#relationships/H02");
   await p.goto(root + "#review");
   await p.getByLabel("Search records").fill("xxxxzzz");
   await btn("Clear filters").click();

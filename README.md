@@ -11,7 +11,8 @@
 1. Open the [review queue](https://nathaniel-stoddard.com/rollcall#review). Compare Leo Patel’s zero-dollar deposit with Luca Diaz’s invalid amount. Only the former is a known zero.
 2. Search for **S102** with Ctrl/⌘ + K. The contract and registrar disagree on grade. Mark the case reviewed and reload. The decision persists while the source evidence stays intact.
 3. Visit [Pipeline](https://nathaniel-stoddard.com/rollcall#pipeline). Simulate a finance outage. The failed batch leaves the checkpoint unchanged. Retry to receive Maya Chen’s registration, then sync again for Leo’s deposit.
-4. Open [Relationships](https://nathaniel-stoddard.com/rollcall#relationships/S101) to trace a household across students and source records. Use **Reset demo** to replay the original import.
+4. Open [Relationships](https://nathaniel-stoddard.com/rollcall#relationships/H01) to see the Chen family: three students, each with their own contract and registration, and one family payment covering all three deposits.
+5. Open [Records](https://nathaniel-stoddard.com/rollcall#records/registrations) to browse contracts, registrations and family payments from each source system. A student’s Contract, Registration and Deposit rows link straight to their records. Use **Reset demo** to replay the original import.
 
 The enrollment cases and simulated vendor credentials are synthetic. Reviews and checkpoints live in the visitor’s browser. No account or connection to a real school is needed.
 

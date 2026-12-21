@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
   ChevronRight,
   Search,
   Users,
@@ -10,17 +13,90 @@ import {
   House,
   School,
   FileText,
-  Database,
   Download,
+  CircleCheck,
+  CircleX,
+  Clock,
+  RotateCw,
+  Rows3,
+  Filter,
+  X,
 } from "lucide-react";
 import type { Snapshot, Row } from "./provider";
-import { Person, Badge, status, money, Profile } from "./ui";
+import {
+  Person,
+  Badge,
+  status,
+  money,
+  Profile,
+  Select,
+  Tip,
+  family,
+  date,
+  sourceInfo,
+} from "./ui";
+
+// Every family is asked for the same enrollment deposit per student.
+const DEPOSIT = 100000;
+const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
+function quantity(n: number, noun: string, plural = noun + "s") {
+  return n.toLocaleString("en-US") + " " + (n === 1 ? noun : plural);
+}
+/** A large figure with a label, context line and optional progress bar. */
+function Kpi({
+  icon: Icon,
+  label,
+  value,
+  note,
+  href,
+  progress,
+  tone,
+  info,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  href?: string;
+  progress?: number;
+  tone?: "warn" | "good";
+  info?: string;
+}) {
+  const body = (
+    <>
+      <span className="kpi-label">
+        <Icon aria-hidden="true" />
+        {label}
+      </span>
+      <strong>{value}</strong>
+      {progress !== undefined && (
+        <span className="meter" aria-hidden="true">
+          <i style={{ width: Math.min(100, progress) + "%" }} />
+        </span>
+      )}
+      {note && <small>{note}</small>}
+    </>
+  );
+  const cls = "panel kpi" + (tone ? " " + tone : "");
+  return href ? (
+    <a className={cls} href={href}>
+      {body}
+    </a>
+  ) : (
+    <div className={cls}>
+      {body}
+      {info && <Tip label={label.toLowerCase()}>{info}</Tip>}
+    </div>
+  );
+}
 export function Overview({ s }: { s: Snapshot }) {
-  const [by, set] = useState("grade");
+  const [by, set] = useState<"grade" | "issue">("grade");
   const open = s.rows.filter((r) => status(r) === "Open"),
     clear = s.rows.filter((r) => status(r) === "Clear"),
     reviewed = s.rows.length - open.length - clear.length;
   const total = s.rows.reduce((n, r) => n + (r.depositCents ?? 0), 0);
+  const expected = s.rows.length * DEPOSIT;
+  const families = new Set(s.rows.map((r) => r.householdId)).size;
   const grades = [...new Set(s.rows.map((r) => r.contractGrade))].sort(
     (a, b) => a - b,
   );
@@ -45,35 +121,62 @@ export function Overview({ s }: { s: Snapshot }) {
   return (
     <>
       <div className="kpis">
-        {(
-          [
-            ["Signed contracts", s.rows.length, Users, "students"],
-            ["Needs review", open.length, TriangleAlert, "review"],
-            ["Clear records", clear.length, ClipboardCheck, "students/Clear"],
-            ["Known deposits", money(total), Wallet, "students/deposits"],
-          ] as const
-        ).map(([name, n, Icon, to]) => (
-          <a className="panel" key={name} href={"#" + to}>
-            <span>
-              <Icon />
-              {name}
-            </span>
-            <strong>{n}</strong>
-          </a>
-        ))}
+        <Kpi
+          icon={Users}
+          label="Signed contracts"
+          value={s.rows.length}
+          note={"Students in " + quantity(families, "family", "families")}
+          href="#students"
+        />
+        <Kpi
+          icon={TriangleAlert}
+          label="Needs review"
+          value={open.length}
+          note={pct(open.length, s.rows.length) + "% of students"}
+          progress={pct(open.length, s.rows.length)}
+          tone="warn"
+          href="#review"
+        />
+        <Kpi
+          icon={ClipboardCheck}
+          label="Clear records"
+          value={clear.length}
+          note={
+            pct(clear.length, s.rows.length) + "% match in all three systems"
+          }
+          progress={pct(clear.length, s.rows.length)}
+          tone="good"
+          href="#students/Clear"
+        />
+        <Kpi
+          icon={Wallet}
+          label="Known deposits"
+          value={money(total)}
+          note={
+            "of " +
+            money(expected) +
+            " expected · " +
+            pct(total, expected) +
+            "%"
+          }
+          progress={pct(total, expected)}
+          tone="good"
+          href="#records/payments"
+        />
       </div>
       <div className="grid">
         <article>
           <div className="between">
             <h2>Enrollment mix</h2>
-            <select
-              aria-label="Group enrollment"
+            <Select
+              label="Group enrollment"
               value={by}
-              onChange={(e) => set(e.target.value)}
-            >
-              <option value="grade">By grade</option>
-              <option value="issue">By issue</option>
-            </select>
+              onChange={set}
+              options={[
+                ["grade", "By grade"],
+                ["issue", "By issue"],
+              ]}
+            />
           </div>
           <div className="plot">
             {bands.map((b) => (
@@ -132,9 +235,7 @@ export function Overview({ s }: { s: Snapshot }) {
             }}
           >
             <div>
-              <strong>
-                {Math.round((clear.length / s.rows.length) * 100)}%
-              </strong>
+              <strong>{pct(clear.length, s.rows.length)}%</strong>
               clear
             </div>
           </div>
@@ -153,13 +254,19 @@ export function Overview({ s }: { s: Snapshot }) {
         <div className="between">
           <h2>Needs review</h2>
           <a className="textlink" href="#review">
-            Open queue <ArrowRight />
+            Open queue ({open.length}) <ArrowRight />
           </a>
         </div>
-        {open.slice(0, 4).map((r) => (
+        {open.slice(0, 5).map((r) => (
           <a className="line" key={r.studentId} href={"#review/" + r.studentId}>
             <Person r={r} />
-            <span>{r.issues.join(", ")}</span>
+            <span className="chips">
+              {r.issues.map((i) => (
+                <span className="chip" key={i}>
+                  {i}
+                </span>
+              ))}
+            </span>
             <ChevronRight />
           </a>
         ))}
@@ -168,6 +275,35 @@ export function Overview({ s }: { s: Snapshot }) {
     </>
   );
 }
+const issueTypes = [
+  "Missing registration",
+  "Grade mismatch",
+  "Deposit pending",
+  "Verify deposit",
+  "Verify registration",
+];
+const rank = { Open: 0, Reviewed: 1, Clear: 2 };
+const columns = [
+  [
+    "name",
+    "Student",
+    (a: Row, b: Row) => a.studentName.localeCompare(b.studentName),
+  ],
+  [
+    "id",
+    "ID",
+    (a: Row, b: Row) =>
+      Number(a.studentId.slice(1)) - Number(b.studentId.slice(1)),
+  ],
+  ["grade", "Grade", (a: Row, b: Row) => a.contractGrade - b.contractGrade],
+  [
+    "deposit",
+    "Deposit",
+    (a: Row, b: Row) => (a.depositCents ?? -1) - (b.depositCents ?? -1),
+  ],
+  ["status", "Status", (a: Row, b: Row) => rank[status(a)] - rank[status(b)]],
+] as const;
+type Column = (typeof columns)[number][0];
 export function Directory({
   s,
   queue,
@@ -181,26 +317,25 @@ export function Directory({
   busy: boolean;
   review: (r: Row) => void;
 }) {
-  const [q, set] = useState(""),
-    [sort, order] = useState(target === "deposits" ? "Deposit" : "ID");
-  const [state, select] = useState(
-    ["Open", "Reviewed", "Clear"].includes(target)
-      ? target
-      : queue && !target
-        ? "Open"
-        : "All",
+  const [q, set] = useState("");
+  const [sort, order] = useState<{ key: Column; desc: boolean }>(
+    target === "deposits"
+      ? { key: "deposit", desc: true }
+      : { key: "id", desc: false },
   );
+  const initial = ["Open", "Reviewed", "Clear"].includes(target)
+    ? target
+    : queue && !target
+      ? "Open"
+      : "All";
+  const [state, select] = useState(initial);
   const [grade, setGrade] = useState(
     target.startsWith("grade-") ? target.slice(6) : "All",
   );
-  const types = [
-    "Missing registration",
-    "Grade mismatch",
-    "Deposit pending",
-    "Verify deposit",
-    "Verify registration",
-  ];
-  const [issue, change] = useState(types.includes(target) ? target : "All");
+  const [issue, change] = useState(
+    issueTypes.includes(target) ? target : "All",
+  );
+  const compare = columns.find((c) => c[0] === sort.key)![2];
   const list = s.rows
     .filter(
       (r) =>
@@ -212,36 +347,39 @@ export function Directory({
           r.studentName,
           r.studentId,
           r.household,
+          family(r),
           r.householdId,
           r.paymentId,
           r.contractId,
+          r.guardian,
         ]
           .join(" ")
           .toLowerCase()
           .includes(q.trim().toLowerCase()),
     )
-    .sort((a, b) =>
-      sort === "Name"
-        ? a.studentName.localeCompare(b.studentName)
-        : sort === "Grade"
-          ? a.contractGrade - b.contractGrade
-          : sort === "Deposit"
-            ? (a.depositCents ?? -1) - (b.depositCents ?? -1)
-            : a.studentId.localeCompare(b.studentId),
+    // Sort by the chosen column, then by student ID so ties keep a stable order.
+    .sort(
+      (a, b) => (sort.desc ? -1 : 1) * compare(a, b) || columns[1][2](a, b),
     );
   const [picked, pick] = useState(target);
   const r = list.find((x) => x.studentId === picked) ?? list[0];
+  function choose(x: Row) {
+    pick(x.studentId);
+    if (matchMedia("(max-width: 900px)").matches)
+      document.querySelector(".detail")?.scrollIntoView();
+  }
   function csv() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob(
         [
           [
-            "Student ID,Name,Grade,SIS grade,Deposit cents,Status,Issue",
+            "Student ID,Name,Family,Grade,SIS grade,Deposit cents,Status,Issue",
             ...list.map((x) =>
               [
                 x.studentId,
                 x.studentName,
+                family(x),
                 x.contractGrade,
                 x.sisGrade,
                 x.depositCents,
@@ -265,6 +403,7 @@ export function Directory({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  const filtered = q || state !== initial || grade !== "All" || issue !== "All";
   return (
     <>
       <div className="filters">
@@ -272,55 +411,39 @@ export function Directory({
           <Search />
           <input
             aria-label="Search records"
-            placeholder="Name, household or ID…"
+            placeholder="Name, family, guardian or ID…"
             value={q}
             onChange={(e) => set(e.target.value)}
           />
         </label>
-        <select
-          aria-label="Status"
+        <Select
+          label="Status"
           value={state}
-          onChange={(e) => select(e.target.value)}
-        >
-          {["All", "Open", "Reviewed", ...(queue ? [] : ["Clear"])].map((t) => (
-            <option key={t} value={t}>
-              {t === "All" ? "All statuses" : t}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Grade"
+          onChange={select}
+          options={["All", "Open", "Reviewed", ...(queue ? [] : ["Clear"])].map(
+            (t) => [t, t === "All" ? "All statuses" : t] as const,
+          )}
+        />
+        <Select
+          label="Grade"
           value={grade}
-          onChange={(e) => setGrade(e.target.value)}
-        >
-          <option value="All">All grades</option>
-          {[6, 7, 8, 9, 10, 11].map((g) => (
-            <option key={g} value={g}>
-              Grade {g}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Issue"
+          onChange={setGrade}
+          options={[
+            ["All", "All grades"],
+            ...[6, 7, 8, 9, 10, 11].map(
+              (g) => [String(g), "Grade " + g] as const,
+            ),
+          ]}
+        />
+        <Select
+          label="Issue"
           value={issue}
-          onChange={(e) => change(e.target.value)}
-        >
-          <option value="All">All issues</option>
-          {types.map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Sort by"
-          value={sort}
-          onChange={(e) => order(e.target.value)}
-        >
-          {["ID", "Grade", "Deposit", "Name"].map((t) => (
-            <option key={t} value={t}>
-              Sort · {t}
-            </option>
-          ))}
-        </select>
+          onChange={change}
+          options={[
+            ["All", "All issues"],
+            ...issueTypes.map((t) => [t, t] as const),
+          ]}
+        />
         <button className="btn" disabled={!list.length} onClick={csv}>
           <Download />
           CSV
@@ -332,46 +455,100 @@ export function Directory({
             <h2>
               {list.length} {list.length === 1 ? "record" : "records"}
             </h2>
-            <small>2026–27</small>
-          </div>
-          <div className="scroll">
-            {list.map((x) => (
-              <button
-                key={x.studentId}
-                aria-pressed={x === r}
-                className="record"
-                onClick={() => {
-                  pick(x.studentId);
-                  if (matchMedia("(max-width: 900px)").matches)
-                    document.querySelector(".detail")?.scrollIntoView();
-                }}
-              >
-                <Person r={x} />
-                <span>
-                  {sort === "Deposit"
-                    ? money(x.depositCents)
-                    : x.issues.join(", ") || "No issues"}
-                </span>
-                <Badge r={x} />
-              </button>
-            ))}
-          </div>
-          {!r && (
-            <p>
-              No matching records.{" "}
+            {filtered ? (
               <button
                 className="textlink"
                 onClick={() => {
                   set("");
-                  select("All");
+                  select(initial);
                   setGrade("All");
                   change("All");
                 }}
               >
+                <Filter aria-hidden="true" />
                 Clear filters
               </button>
-            </p>
-          )}
+            ) : (
+              <small>2026–27 school year</small>
+            )}
+          </div>
+          <div className="scroll">
+            <table className="roster">
+              <thead>
+                <tr>
+                  {columns.map(([key, label]) => (
+                    <th
+                      key={key}
+                      scope="col"
+                      className={"col-" + key}
+                      aria-sort={
+                        sort.key === key
+                          ? sort.desc
+                            ? "descending"
+                            : "ascending"
+                          : undefined
+                      }
+                    >
+                      <button
+                        onClick={() =>
+                          order({
+                            key,
+                            desc:
+                              sort.key === key ? !sort.desc : key === "deposit",
+                          })
+                        }
+                      >
+                        {label}
+                        {sort.key !== key ? (
+                          <ArrowUpDown aria-hidden="true" />
+                        ) : sort.desc ? (
+                          <ArrowDown aria-hidden="true" />
+                        ) : (
+                          <ArrowUp aria-hidden="true" />
+                        )}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((x) => (
+                  <tr
+                    key={x.studentId}
+                    className={x === r ? "picked" : undefined}
+                    onClick={() => choose(x)}
+                  >
+                    <td className="col-name">
+                      <button
+                        className="record"
+                        aria-pressed={x === r}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          choose(x);
+                        }}
+                      >
+                        <Person r={x} sub={family(x)} />
+                      </button>
+                    </td>
+                    <td className="col-id">{x.studentId}</td>
+                    <td className="col-grade">{x.contractGrade}</td>
+                    <td
+                      className={
+                        "col-deposit" + (x.depositCents ? "" : " warn")
+                      }
+                    >
+                      {money(x.depositCents)}
+                    </td>
+                    <td className="col-status">
+                      <Badge r={x} />
+                      <small>{x.issues.join(", ") || "No issues"}</small>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!r && <p>No matching records.</p>}
         </article>
         {r && (
           <article className="detail">
@@ -382,107 +559,458 @@ export function Directory({
     </>
   );
 }
-export function Relationships({ s, target }: { s: Snapshot; target: string }) {
-  const r = s.rows.find((x) => x.studentId === target) ?? s.rows[0];
-  const [node, set] = useState(0);
-  const objects = [
-    {
-      name: "Household",
-      id: r.householdId,
-      value: r.household + " household",
-      icon: House,
-      origin: "Demo household mapping",
-    },
-    {
-      name: "Student",
-      id: r.studentId,
-      value: r.studentName,
-      icon: Users,
-      origin: "Admissions · studentId",
-    },
-    {
-      name: "Contract",
-      id: r.contractId,
-      value: "Signed · Grade " + r.contractGrade,
-      icon: FileText,
-      origin: "Admissions · GET /contracts",
-    },
-    {
-      name: "Registration",
-      id: r.sisGrade ? r.studentId : "No match",
-      value: r.sisGrade ? "Grade " + r.sisGrade : "Missing registration",
-      icon: School,
-      origin: "Registrar · GET /students",
-    },
-    {
-      name: "Payment",
-      id: r.paymentId,
-      value: money(r.depositCents),
-      icon: Wallet,
-      origin: "Finance · GET /payments",
-    },
-  ];
-  function card(i: number) {
-    const x = objects[i];
-    return (
-      <button key={i} aria-pressed={node === i} onClick={() => set(i)}>
-        <x.icon />
-        {x.name}
-        <small>{x.id}</small>
-      </button>
-    );
-  }
+const tabs = [
+  [
+    "contracts",
+    "Contracts",
+    FileText,
+    "Admissions · GET /contracts",
+    sourceInfo.contract,
+  ],
+  [
+    "registrations",
+    "Registrations",
+    School,
+    "Registrar · GET /students",
+    sourceInfo.registration,
+  ],
+  [
+    "payments",
+    "Family payments",
+    Wallet,
+    "Finance · GET /payments",
+    sourceInfo.payment,
+  ],
+] as const;
+type Tab = (typeof tabs)[number][0];
+/** Source records from each system, optionally narrowed to one student or family. */
+export function Records({ s, target }: { s: Snapshot; target: string }) {
+  const [rawTab = "contracts", focus = ""] = target.split("/");
+  const tab: Tab = tabs.some((t) => t[0] === rawTab)
+    ? (rawTab as Tab)
+    : "contracts";
+  const [q, set] = useState("");
+  const student = s.rows.find((x) => x.studentId === focus);
+  const householdId =
+    student?.householdId ??
+    (s.rows.some((x) => x.householdId === focus) ? focus : "");
+  const scope = student
+    ? tab === "payments"
+      ? s.rows.filter((x) => x.householdId === student.householdId)
+      : [student]
+    : householdId
+      ? s.rows.filter((x) => x.householdId === householdId)
+      : s.rows;
+  const match = (r: Row) =>
+    [
+      r.studentName,
+      r.studentId,
+      family(r),
+      r.contractId,
+      r.registrationId,
+      r.paymentId,
+      r.guardian,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().toLowerCase());
+  const rows = scope.filter(match);
+  const label = student
+    ? student.studentName
+    : householdId
+      ? family(scope[0])
+      : "";
+  const current = tabs.find((t) => t[0] === tab)!;
+  const studentLink = (r: Row) => (
+    <a href={"#students/" + r.studentId}>
+      <Person r={r} sub={family(r)} />
+    </a>
+  );
+  const payments = [...new Set(rows.map((r) => r.householdId))].map((h) => {
+    const kids = s.rows.filter((x) => x.householdId === h);
+    return {
+      id: kids[0].paymentId,
+      kids,
+      paid: kids.reduce((n, x) => n + (x.depositCents ?? 0), 0),
+      method: kids.find((x) => x.method)?.method,
+      on: kids
+        .map((x) => x.paidOn)
+        .filter(Boolean)
+        .sort()[0],
+    };
+  });
   return (
     <>
+      <nav className="tabs" aria-label="Record type">
+        {tabs.map(([key, name, Icon]) => (
+          <a
+            key={key}
+            href={"#records/" + key + (focus ? "/" + focus : "")}
+            aria-current={key === tab ? "page" : undefined}
+          >
+            <Icon aria-hidden="true" />
+            {name}
+          </a>
+        ))}
+      </nav>
       <div className="filters">
-        <select
-          aria-label="Student"
-          value={r.studentId}
-          onChange={(e) => (location.hash = "relationships/" + e.target.value)}
-        >
-          {s.rows.map((x) => (
-            <option key={x.studentId} value={x.studentId}>
-              {x.studentName}
-            </option>
-          ))}
-        </select>
-        <a className="textlink" href={"#students/" + r.studentId}>
-          View profile <ArrowRight />
-        </a>
+        <label>
+          <Search />
+          <input
+            aria-label="Search source records"
+            placeholder="Student, family, guardian or record ID…"
+            value={q}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        {label && (
+          <a className="chip filter" href={"#records/" + tab}>
+            Showing {label}
+            <X aria-label="Show all records" />
+          </a>
+        )}
       </div>
-      <article className="map">
-        {card(0)}
-        <i />
-        {card(1)}
-        <i />
-        <div>{[2, 3, 4].map(card)}</div>
-      </article>
       <article>
-        <div className="eyebrow">Data lineage · {objects[node].name}</div>
-        <h2>{objects[node].value}</h2>
-        <p>
-          {objects[node].origin} → Normalize school ID → Enrollment record ·{" "}
-          {r.studentId}
-        </p>
-        <h3>Students in this household</h3>
-        {s.rows
-          .filter((x) => x.householdId === r.householdId)
-          .map((x) => (
-            <a
-              className="line"
-              href={"#relationships/" + x.studentId}
-              key={x.studentId}
+        <div className="between">
+          <div>
+            <h2 className="with-tip">
+              {current[1]}{" "}
+              <Tip label={current[1].toLowerCase()}>{current[4]}</Tip>
+            </h2>
+            <small>
+              Source · <code>{current[3]}</code> ·{" "}
+              {tab === "payments"
+                ? quantity(payments.length, "payment") +
+                  " covering " +
+                  quantity(rows.length, "student")
+                : quantity(rows.length, "record")}
+            </small>
+          </div>
+        </div>
+        {tab === "contracts" && (
+          <div className="table-scroll">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Contract</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">Grade</th>
+                  <th scope="col">Guardian</th>
+                  <th scope="col">Signed</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr
+                    key={r.contractId}
+                    className={r === student ? "picked" : undefined}
+                  >
+                    <td>
+                      <code>{r.contractId}</code>
+                    </td>
+                    <td>{studentLink(r)}</td>
+                    <td>Grade {r.contractGrade}</td>
+                    <td>{r.guardian ?? "—"}</td>
+                    <td>{date(r.signedOn)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "registrations" && (
+          <div className="table-scroll">
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th scope="col">Registration</th>
+                  <th scope="col">Student</th>
+                  <th scope="col">SIS grade</th>
+                  <th scope="col">Homeroom</th>
+                  <th scope="col">Matches contract</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => {
+                  const ok = r.sisGrade === r.contractGrade;
+                  return (
+                    <tr
+                      key={r.studentId}
+                      className={r === student ? "picked" : undefined}
+                    >
+                      <td>
+                        <code>{r.registrationId ?? "—"}</code>
+                      </td>
+                      <td>{studentLink(r)}</td>
+                      <td>{r.sisGrade ? "Grade " + r.sisGrade : "Missing"}</td>
+                      <td>{r.homeroom ?? "—"}</td>
+                      <td>
+                        <span className={"state " + (ok ? "good" : "warn")}>
+                          {ok ? (
+                            <CircleCheck aria-hidden="true" />
+                          ) : (
+                            <CircleX aria-hidden="true" />
+                          )}
+                          {ok
+                            ? "Yes"
+                            : r.sisGrade
+                              ? "Contract says grade " + r.contractGrade
+                              : "Not in SIS export"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {tab === "payments" &&
+          payments.map((p) => (
+            <section
+              className="payment"
+              key={p.id}
+              aria-label={"Payment " + p.id}
             >
-              <Person r={x} />
-              <ChevronRight />
-            </a>
+              <div className="between">
+                <div>
+                  <b>
+                    <code>{p.id}</code> · {family(p.kids[0])}
+                  </b>
+                  <small>
+                    {[
+                      p.method,
+                      p.on && "Paid " + date(p.on),
+                      quantity(p.kids.length, "deposit"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
+                </div>
+                <strong>
+                  {money(p.paid)}
+                  <small>of {money(p.kids.length * DEPOSIT)}</small>
+                </strong>
+              </div>
+              <span className="meter" aria-hidden="true">
+                <i
+                  style={{ width: pct(p.paid, p.kids.length * DEPOSIT) + "%" }}
+                />
+              </span>
+              {p.kids.map((r) => (
+                <div
+                  className={"line" + (r === student ? " picked" : "")}
+                  key={r.studentId}
+                >
+                  {studentLink(r)}
+                  <span className={r.depositCents ? "" : "warn"}>
+                    {r.depositCents === null
+                      ? "Amount unreadable"
+                      : r.depositCents === 0
+                        ? "Not received"
+                        : money(r.depositCents)}
+                  </span>
+                </div>
+              ))}
+            </section>
           ))}
+        {!rows.length && <p>No matching records.</p>}
       </article>
     </>
   );
 }
-function quantity(n: number, noun: string, plural = noun + "s") {
-  return n + " " + (n === 1 ? noun : plural);
+/** One family's records: every student, their own contract and registration, and the shared payment. */
+export function Relationships({ s, target }: { s: Snapshot; target: string }) {
+  const student = s.rows.find((x) => x.studentId === target);
+  const householdId =
+    student?.householdId ??
+    (s.rows.some((x) => x.householdId === target)
+      ? target
+      : s.rows[0].householdId);
+  const kids = s.rows.filter((x) => x.householdId === householdId);
+  const households = [
+    ...new Map(s.rows.map((x) => [x.householdId, x])).values(),
+  ];
+  const [node, set] = useState<string>(
+    student ? "student:" + student.studentId : "household",
+  );
+  const paid = kids.reduce((n, x) => n + (x.depositCents ?? 0), 0);
+  const head = kids[0];
+  type Node = {
+    key: string;
+    kind: string;
+    id: string;
+    title: string;
+    origin: string;
+    facts: [string, ReactNode][];
+    href: string;
+    warn?: boolean;
+  };
+  const nodes: Node[] = [
+    {
+      key: "household",
+      kind: "Family",
+      id: householdId,
+      title: family(head),
+      origin: "Demo household mapping",
+      facts: [
+        ["Guardian", head.guardian ?? "—"],
+        ["Students", kids.map((k) => k.studentName).join(", ")],
+      ],
+      href: "#records/contracts/" + householdId,
+    },
+    ...kids.flatMap((k): Node[] => [
+      {
+        key: "student:" + k.studentId,
+        kind: "Student",
+        id: k.studentId,
+        title: k.studentName,
+        origin: "Admissions · studentId",
+        facts: [
+          ["Grade", "Grade " + k.contractGrade],
+          ["Status", status(k)],
+          ["Issues", k.issues.join(", ") || "None"],
+        ],
+        href: "#students/" + k.studentId,
+        warn: status(k) === "Open",
+      },
+      {
+        key: "contract:" + k.studentId,
+        kind: "Contract",
+        id: k.contractId,
+        title: "Signed · Grade " + k.contractGrade,
+        origin: "Admissions · GET /contracts",
+        facts: [
+          ["Guardian", k.guardian ?? "—"],
+          ["Signed", date(k.signedOn)],
+        ],
+        href: "#records/contracts/" + k.studentId,
+      },
+      {
+        key: "registration:" + k.studentId,
+        kind: "Registration",
+        id: k.registrationId ?? "No match",
+        title: k.sisGrade ? "Grade " + k.sisGrade : "Missing registration",
+        origin: "Registrar · GET /students",
+        facts: [
+          ["Homeroom", k.homeroom ?? "—"],
+          ["Registered", date(k.registeredOn)],
+        ],
+        href: "#records/registrations/" + k.studentId,
+        warn: k.sisGrade !== k.contractGrade,
+      },
+    ]),
+    {
+      key: "payment",
+      kind: "Family payment",
+      id: head.paymentId,
+      title: money(paid) + " of " + money(kids.length * DEPOSIT),
+      origin: "Finance · GET /payments",
+      facts: kids.map(
+        (k) => [k.studentName, money(k.depositCents)] as [string, ReactNode],
+      ),
+      href: "#records/payments/" + householdId,
+      warn: paid < kids.length * DEPOSIT,
+    },
+  ];
+  const active = nodes.find((n) => n.key === node) ?? nodes[0];
+  const card = (key: string, Icon: typeof Users, small?: boolean) => {
+    const n = nodes.find((x) => x.key === key)!;
+    return (
+      <button
+        key={key}
+        className={(small ? "leaf" : "") + (n.warn ? " warn" : "")}
+        aria-pressed={node === key}
+        onClick={() => set(key)}
+      >
+        <Icon aria-hidden="true" />
+        <span>
+          <em>{n.kind}</em>
+          {n.kind === "Student" || n.kind === "Family" ? n.title : n.id}
+          <small>
+            {n.kind === "Student"
+              ? "Grade " + kids.find((k) => k.studentId === n.id)?.contractGrade
+              : n.kind === "Family"
+                ? quantity(kids.length, "student")
+                : n.title}
+          </small>
+        </span>
+      </button>
+    );
+  };
+  return (
+    <>
+      <div className="filters">
+        <Select
+          label="Family"
+          value={householdId}
+          onChange={(v) => (location.hash = "relationships/" + v)}
+          options={households.map(
+            (x) =>
+              [
+                x.householdId,
+                family(x) +
+                  " · " +
+                  quantity(
+                    s.rows.filter((k) => k.householdId === x.householdId)
+                      .length,
+                    "student",
+                  ),
+              ] as const,
+          )}
+        />
+        <p className="hint">
+          Each student has their own contract and registration. One family
+          payment covers every child’s deposit.
+        </p>
+      </div>
+      <article
+        className="tree"
+        style={{ "--kids": kids.length } as React.CSSProperties}
+      >
+        <div className="tier">{card("household", House)}</div>
+        <div className="kids">
+          {kids.map((k) => (
+            <div
+              className={"kid" + (k === student ? " focus" : "")}
+              key={k.studentId}
+            >
+              {card("student:" + k.studentId, Users)}
+              {card("contract:" + k.studentId, FileText, true)}
+              {card("registration:" + k.studentId, School, true)}
+            </div>
+          ))}
+        </div>
+        <div className="tier shared">{card("payment", Wallet)}</div>
+      </article>
+      <article>
+        <div className="eyebrow">
+          Data lineage · {active.kind} · {active.id}
+        </div>
+        <h2>{active.title}</h2>
+        <p className="lineage">
+          <span>{active.origin}</span>
+          <ArrowRight aria-hidden="true" />
+          <span>Normalize school ID</span>
+          <ArrowRight aria-hidden="true" />
+          <span>Enrollment record</span>
+        </p>
+        <dl className="facts">
+          {active.facts.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <a className="textlink" href={active.href}>
+          Open{" "}
+          {active.kind === "Student" ? "student profile" : "source records"}{" "}
+          <ArrowRight />
+        </a>
+      </article>
+    </>
+  );
 }
 export function Pipeline({
   s,
@@ -493,46 +1021,171 @@ export function Pipeline({
   fail: () => void;
   busy: boolean;
 }) {
+  const runs = s.failedRun ?? s.metrics;
+  const read = s.metrics.reduce((n, m) => n + m.rows, 0);
+  const slowest = Math.max(...s.metrics.map((m) => m.ms));
+  const retries = s.metrics.reduce((n, m) => n + m.retries, 0);
+  const steps = ["Initial import", "Registration update", "Payment update"];
   return (
     <>
-      <div className="notice">
-        Checkpoint {s.cursor} of 3 ·{" "}
-        {
-          [
-            "",
-            "Next sync adds Maya Chen’s registration.",
-            "Next sync adds Leo Patel’s payment.",
-            "All changes received. Reset the demo to replay.",
-          ][s.cursor]
-        }
+      <div className="kpis">
+        <Kpi
+          icon={Users}
+          label="Records reconciled"
+          value={s.rows.length}
+          note="Students in the review dataset"
+          info="Contracts, registrations and payments joined into one record per signed student."
+        />
+        <Kpi
+          icon={Rows3}
+          label="Source rows read"
+          value={read}
+          note={
+            "Across 3 systems · " +
+            quantity(
+              s.metrics.reduce((n, m) => n + m.pages, 0),
+              "page",
+            )
+          }
+          info="Rows returned by the last successful sync. Updates after the first import only return changes."
+        />
+        <Kpi
+          icon={Clock}
+          label="Sync time"
+          value={
+            slowest >= 1000
+              ? (slowest / 1000).toFixed(1) + " s"
+              : slowest + " ms"
+          }
+          note="The three sources are read in parallel"
+          info="Time for the slowest source, including retries and back-off."
+        />
+        <Kpi
+          icon={RotateCw}
+          label="Retries"
+          value={retries}
+          note={
+            quantity(s.stats.rejected.length, "row") +
+            " rejected · " +
+            quantity(s.stats.duplicates, "duplicate") +
+            " merged"
+          }
+          tone={retries ? "warn" : undefined}
+          info="Requests repeated after a 429 rate limit or 503 outage. Rejected rows never reach the review queue."
+        />
       </div>
+      <article className="stepper">
+        <div className="between">
+          <h2>Incremental sync</h2>
+          <small>
+            {
+              [
+                "",
+                "Next sync adds Maya Chen’s registration.",
+                "Next sync adds Leo Patel’s payment.",
+                "All changes received. Reset the demo to replay.",
+              ][s.cursor]
+            }
+          </small>
+        </div>
+        <ol>
+          {steps.map((t, i) => (
+            <li
+              key={t}
+              className={
+                i + 1 <= s.cursor ? "done" : i === s.cursor ? "now" : ""
+              }
+              aria-current={i === s.cursor ? "step" : undefined}
+            >
+              <b>{i + 1}</b>
+              <span>
+                {t}
+                <small>
+                  {i + 1 <= s.cursor
+                    ? "Checkpoint " + (i + 1) + " · done"
+                    : i === s.cursor
+                      ? "Next sync"
+                      : "Checkpoint " + (i + 1)}
+                </small>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="notice">
+          Checkpoint {s.cursor} of 3 · A checkpoint only advances after every
+          source succeeds, so a failed sync can be retried safely.
+        </div>
+      </article>
       <div className="sources">
-        {(s.failedRun ?? s.metrics).map((m, i) => (
-          <article key={i}>
+        {runs.map((m, i) => (
+          <article key={i} className={m.failed ? "failed" : undefined}>
             <div className="between">
-              <Database />
-              <small>{["API key", "Bearer token", "Basic auth"][i]}</small>
-            </div>
-            <h2>{["Admissions", "Registrar", "Finance"][i]}</h2>
-            <code>GET /{["contracts", "students", "payments"][i]}</code>
-            <p>
-              <strong>
+              <span className={"state " + (m.failed ? "warn" : "good")}>
+                {m.failed ? (
+                  <CircleX aria-hidden="true" />
+                ) : (
+                  <CircleCheck aria-hidden="true" />
+                )}
                 {m.failed
                   ? "Latest request failed"
                   : s.failedRun
                     ? "Latest request succeeded · batch withheld"
                     : "Latest sync succeeded"}
-              </strong>
-              <br />
-              {quantity(m.rows, "row")} · {quantity(m.pages, "page")} ·{" "}
-              {quantity(m.retries, "retry", "retries")}
-            </p>
-            <small>
-              {m.codes.length
-                ? "HTTP " + m.codes.join(" → ")
-                : "No HTTP response"}{" "}
-              · {m.ms} ms
-            </small>
+              </span>
+              <small>{["API key", "Bearer token", "Basic auth"][i]}</small>
+            </div>
+            <h2>{["Admissions", "Registrar", "Finance"][i]}</h2>
+            <code>GET /{["contracts", "students", "payments"][i]}</code>
+            <dl className="stats">
+              <div>
+                <dt>Rows</dt>
+                <dd>{m.rows}</dd>
+              </div>
+              <div>
+                <dt>Time</dt>
+                <dd>{m.ms} ms</dd>
+              </div>
+              <div>
+                <dt>Pages</dt>
+                <dd>{m.pages}</dd>
+              </div>
+              <div>
+                <dt>Retries</dt>
+                <dd>{m.retries}</dd>
+              </div>
+            </dl>
+            <div className="codes">
+              {m.codes.length ? (
+                <>
+                  HTTP{" "}
+                  {m.codes
+                    .reduce<[number, number][]>(
+                      (runs, c) => (
+                        runs.at(-1)?.[0] === c
+                          ? runs.at(-1)![1]++
+                          : runs.push([c, 1]),
+                        runs
+                      ),
+                      [],
+                    )
+                    .map(([c, n], k) => (
+                      <span
+                        key={k}
+                        className={"code c" + String(c)[0]}
+                        aria-hidden="true"
+                      >
+                        {c}
+                        {n > 1 && " ×" + n}
+                      </span>
+                    ))}
+                  <span className="sr-only">
+                    {"HTTP " + m.codes.join(" → ")}
+                  </span>
+                </>
+              ) : (
+                "No HTTP response"
+              )}
+            </div>
             {s.failedRun && (
               <div className="previous">
                 Last successful sync · checkpoint {s.cursor}
@@ -559,7 +1212,20 @@ export function Pipeline({
         </article>
         <article>
           <h2>Initial import quality</h2>
-          <p>{quantity(s.stats.duplicates, "duplicate")} merged</p>
+          <div className="quality">
+            <div>
+              <strong>{s.stats.duplicates}</strong>
+              <small>
+                {s.stats.duplicates === 1
+                  ? "duplicate merged"
+                  : "duplicates merged"}
+              </small>
+            </div>
+            <div className="warn">
+              <strong>{s.stats.rejected.length}</strong>
+              <small>rows rejected</small>
+            </div>
+          </div>
           {s.stats.rejected.map((x) => (
             <p key={x}>{x}</p>
           ))}

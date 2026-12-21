@@ -1,5 +1,19 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { X, ArrowUpRight, ChevronRight } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import {
+  X,
+  ArrowUpRight,
+  ChevronRight,
+  ChevronDown,
+  Check,
+  Info,
+} from "lucide-react";
 import type { Row, Snapshot } from "./provider";
 export const money = (c: number | null) =>
   c === null
@@ -11,7 +25,16 @@ export const money = (c: number | null) =>
       });
 export const status = (r: Row) =>
   !r.issues.length ? "Clear" : r.reviewed ? "Reviewed" : "Open";
-export function Person({ r }: { r: Row }) {
+export const family = (r: Pick<Row, "household">) => r.household + " family";
+export const date = (iso?: string | null) =>
+  iso
+    ? new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "—";
+export function Person({ r, sub }: { r: Row; sub?: ReactNode }) {
   return (
     <span className="person">
       <b className={"avatar c" + (Number(r.studentId.slice(1)) % 4)}>
@@ -22,9 +45,7 @@ export function Person({ r }: { r: Row }) {
       </b>
       <span>
         {r.studentName}
-        <small>
-          {r.studentId} · Grade {r.contractGrade}
-        </small>
+        <small>{sub ?? "Grade " + r.contractGrade + " · " + family(r)}</small>
       </span>
     </span>
   );
@@ -32,6 +53,170 @@ export function Person({ r }: { r: Row }) {
 export function Badge({ r }: { r: Row }) {
   return <span className={"badge " + status(r)}>{status(r)}</span>;
 }
+/** A styled single-select dropdown (WAI-ARIA select-only combobox). */
+export function Select<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  className,
+}: {
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const wrap = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const selected = Math.max(
+    0,
+    options.findIndex(([v]) => v === value),
+  );
+  useEffect(() => {
+    if (!open) return;
+    function away(e: PointerEvent) {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  useEffect(() => {
+    if (open)
+      list.current
+        ?.querySelector<HTMLElement>(`[data-i="${active}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
+  function show(i = selected) {
+    setActive(i);
+    setOpen(true);
+  }
+  function pick(i: number) {
+    setOpen(false);
+    if (options[i][0] !== value) onChange(options[i][0]);
+  }
+  function keys(e: KeyboardEvent) {
+    const last = options.length - 1;
+    const move = (i: number) => {
+      e.preventDefault();
+      if (open) setActive(Math.min(last, Math.max(0, i)));
+      else show(Math.min(last, Math.max(0, i)));
+    };
+    if (e.key === "ArrowDown") move(open ? active + 1 : selected);
+    else if (e.key === "ArrowUp") move(open ? active - 1 : selected);
+    else if (e.key === "Home") move(0);
+    else if (e.key === "End") move(last);
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (open) pick(active);
+      else show();
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    } else if (e.key === "Tab" && open) pick(active);
+    else if (e.key.length === 1 && /\S/.test(e.key)) {
+      // Type-ahead: jump to the next option starting with the typed letter.
+      const from = open ? active : selected;
+      const order = [...options.keys()].map(
+        (n) => (from + 1 + n) % options.length,
+      );
+      const hit = order.find((n) =>
+        options[n][1].toLowerCase().startsWith(e.key.toLowerCase()),
+      );
+      if (hit !== undefined) move(hit);
+    }
+  }
+  return (
+    <div className={"select " + (className ?? "")} ref={wrap}>
+      <button
+        type="button"
+        role="combobox"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-activedescendant={open ? id + "-" + active : undefined}
+        disabled={disabled}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={keys}
+      >
+        <span>{options[selected]?.[1]}</span>
+        <ChevronDown aria-hidden="true" />
+      </button>
+      {open && (
+        <ul role="listbox" id={id} aria-label={label} ref={list}>
+          {options.map(([v, text], i) => (
+            <li
+              key={v}
+              id={id + "-" + i}
+              data-i={i}
+              role="option"
+              aria-selected={v === value}
+              className={i === active ? "active" : undefined}
+              onPointerDown={(e) => e.preventDefault()}
+              onPointerEnter={() => setActive(i)}
+              onClick={() => pick(i)}
+            >
+              <span>{text}</span>
+              {v === value && <Check aria-hidden="true" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+/** An info icon that explains a term on hover or keyboard focus. Escape dismisses it. */
+export function Tip({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [hidden, hide] = useState(false);
+  return (
+    <span
+      className={"tip" + (hidden ? " hidden" : "")}
+      onPointerLeave={() => hide(false)}
+      onBlur={() => hide(false)}
+    >
+      <button
+        type="button"
+        aria-label={"What is " + label + "?"}
+        aria-describedby={id}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            hide(true);
+          }
+        }}
+      >
+        <Info aria-hidden="true" />
+      </button>
+      <span role="tooltip" id={id}>
+        {children}
+      </span>
+    </span>
+  );
+}
+export const sourceInfo = {
+  contract:
+    "Admissions system. The enrollment contract a guardian signed. It sets the grade the school agreed to.",
+  registration:
+    "Registrar (SIS). The student information system record that places the student in a grade and homeroom.",
+  payment:
+    "Finance system. The enrollment deposit. One family payment covers every child in a household.",
+  household:
+    "A family groups siblings who share a guardian. Their deposits are paid together.",
+};
 export function Dialog({
   title,
   close,
@@ -91,39 +276,87 @@ export function Profile({
   review: () => void;
   busy: boolean;
 }) {
+  const siblings = s.rows.filter(
+    (x) => x !== r && x.householdId === r.householdId,
+  );
+  const familyPaid = s.rows
+    .filter((x) => x.householdId === r.householdId)
+    .reduce((n, x) => n + (x.depositCents ?? 0), 0);
+  const gradeOff = r.sisGrade !== null && r.sisGrade !== r.contractGrade;
+  const rows = [
+    {
+      name: "Contract",
+      info: sourceInfo.contract,
+      id: r.contractId,
+      value: "Grade " + r.contractGrade,
+      note: "Signed " + date(r.signedOn),
+      href: "#records/contracts/" + r.studentId,
+      warn: false,
+    },
+    {
+      name: "Registration",
+      info: sourceInfo.registration,
+      id: r.registrationId ?? "Not found",
+      value: r.sisGrade ? "Grade " + r.sisGrade : "Missing",
+      note: r.sisGrade
+        ? (r.homeroom ? "Homeroom " + r.homeroom + " · " : "") +
+          "Registered " +
+          date(r.registeredOn)
+        : "No record in the SIS export",
+      href: "#records/registrations/" + r.studentId,
+      warn: r.sisGrade === null || gradeOff,
+    },
+    {
+      name: "Deposit",
+      info: sourceInfo.payment,
+      id: r.paymentId,
+      value: money(r.depositCents),
+      note:
+        r.depositCents === null
+          ? "Amount could not be read"
+          : r.depositCents === 0
+            ? "Not received"
+            : [r.method, date(r.paidOn)].filter(Boolean).join(" · "),
+      href: "#records/payments/" + r.studentId,
+      warn: !r.depositCents,
+    },
+  ];
   return (
     <div className="profile">
       <div className="between">
-        <Person r={r} />
+        <Person r={r} sub={"Student ID " + r.studentId} />
         <Badge r={r} />
       </div>
-      <h3>
-        {r.household} household · {r.householdId}
-      </h3>
-      {s.rows
-        .filter((x) => x !== r && x.householdId === r.householdId)
-        .map((x) => (
-          <a
-            className="textlink"
-            key={x.studentId}
-            href={"#students/" + x.studentId}
-          >
-            Also enrolled · {x.studentName}
-            <ArrowUpRight />
+      <dl className="facts">
+        <div>
+          <dt>Grade</dt>
+          <dd>{r.contractGrade}</dd>
+        </div>
+        <div>
+          <dt>Family</dt>
+          <dd>{family(r)}</dd>
+        </div>
+        <div>
+          <dt>Guardian</dt>
+          <dd>{r.guardian ?? "—"}</dd>
+        </div>
+      </dl>
+      <h3>Source records</h3>
+      {rows.map((x) => (
+        <div className={"evidence" + (x.warn ? " warn" : "")} key={x.name}>
+          <a href={x.href}>
+            <span>
+              <b>{x.name}</b>
+              <small>
+                {x.id} · {x.note}
+              </small>
+            </span>
+            <strong>{x.value}</strong>
+            <ChevronRight aria-hidden="true" />
           </a>
-        ))}
-      <div className="line">
-        <span>Contract · {r.contractId}</span>
-        <b>Grade {r.contractGrade}</b>
-      </div>
-      <div className="line">
-        <span>Registrar · SIS</span>
-        <b>{r.sisGrade ? "Grade " + r.sisGrade : "Unverified"}</b>
-      </div>
-      <div className="line">
-        <span>Deposit · {r.paymentId}</span>
-        <b>{money(r.depositCents)}</b>
-      </div>
+          <Tip label={x.name.toLowerCase()}>{x.info}</Tip>
+        </div>
+      ))}
       {r.issues.map((issue) => (
         <div className="notice" key={issue}>
           <b>{issue}</b>
@@ -135,8 +368,24 @@ export function Profile({
           {r.reviewed ? "Reopen case" : "Mark reviewed"}
         </button>
       )}
-      <a className="line" href={"#relationships/" + r.studentId}>
-        Explore relationships <ChevronRight />
+      <h3>
+        {family(r)} · {siblings.length + 1}{" "}
+        {siblings.length ? "students" : "student"}
+      </h3>
+      {siblings.map((x) => (
+        <a className="line" key={x.studentId} href={"#students/" + x.studentId}>
+          <Person r={x} sub={"Grade " + x.contractGrade} />
+          <ArrowUpRight aria-hidden="true" />
+        </a>
+      ))}
+      <a className="line" href={"#relationships/" + r.householdId}>
+        <span>
+          See how the family’s records connect
+          <small>
+            {r.paymentId} covers {money(familyPaid)} in deposits
+          </small>
+        </span>
+        <ChevronRight aria-hidden="true" />
       </a>
       <small>
         Reviews stay in this browser. Source records remain unchanged.

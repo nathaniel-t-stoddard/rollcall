@@ -38,6 +38,11 @@ try {
     }
   };
   const btn = (name) => p.getByRole("button", { name, exact: true });
+  // Pick an option from one of the app's custom dropdowns.
+  const choose = async (label, option) => {
+    await p.getByRole("combobox", { name: label, exact: true }).click();
+    await p.getByRole("option", { name: option, exact: true }).click();
+  };
   const go = async (path) => {
     await p.goto(base + "#" + path);
     await p.waitForURL(base + "#" + path);
@@ -55,8 +60,20 @@ try {
   await p.getByText("Explore live demo").click();
   await p.getByText("Known deposits").waitFor();
   await audit("overview");
-  await p.getByLabel("Group enrollment").selectOption("issue");
-  await p.getByLabel("Group enrollment").selectOption("grade");
+  await choose("Group enrollment", "By issue");
+  await choose("Group enrollment", "By grade");
+  // Keyboard: open with ArrowDown, move, select with Enter, close with Escape.
+  const group = p.getByRole("combobox", { name: "Group enrollment" });
+  await group.focus();
+  await p.keyboard.press("ArrowDown");
+  await p.getByRole("listbox").waitFor();
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  assert.match(await group.innerText(), /By issue/);
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Escape");
+  await p.getByRole("listbox").waitFor({ state: "hidden" });
+  await choose("Group enrollment", "By grade");
   await btn("Collapse navigation").click();
   await btn("Expand navigation").click();
   for (const link of await p.locator("aside nav a").all()) {
@@ -85,7 +102,7 @@ try {
   await btn("Simulate finance outage").click();
   const card = p.locator(".sources article").last();
   await card.getByText(/HTTP 503 → 503 → 503/).waitFor();
-  assert.match(await card.innerText(), /2 retries/);
+  assert.match(await card.innerText(), /Retries\s+2/);
   assert.match(await card.innerText(), /Last successful sync/);
   await p.reload();
   await card.getByText(/HTTP 503 → 503 → 503/).waitFor();
@@ -126,18 +143,31 @@ try {
       await search.fill("");
       await btn("Next").click();
       await btn("Previous").click();
-      await p.getByLabel("Borough").selectOption("BRONX");
-      await p.getByLabel("Order schools").selectOption({ index: 1 });
-      await p.getByLabel("Borough").selectOption("");
+      await choose("Borough", "Bronx");
+      await choose("Order schools", "Largest first");
+      await choose("Borough", "All boroughs");
     }
   }
   await go("review");
   await p.getByLabel("Search records").fill("S102");
-  await p.getByLabel("Status", { exact: true }).selectOption("Open");
-  await p.getByLabel("Grade", { exact: true }).selectOption("7");
-  await p.getByLabel("Issue", { exact: true }).selectOption("Grade mismatch");
-  await p.getByLabel("Sort by").selectOption("Name");
+  await choose("Status", "Open");
+  await choose("Grade", "Grade 7");
+  await choose("Issue", "Grade mismatch");
   await p.getByText("1 record", { exact: true }).waitFor();
+  await btn("Clear filters").click();
+  await p.getByText("11 records", { exact: true }).waitFor();
+  // Column sorting: first click sorts ascending, second click descending.
+  const sorted = async () => p.locator(".roster tbody .col-id").allInnerTexts();
+  await btn("Grade").click();
+  assert.equal(
+    await p.locator('.roster th[aria-sort="ascending"]').innerText(),
+    "Grade",
+  );
+  await btn("ID").click();
+  assert.equal((await sorted())[0], "S102");
+  await btn("ID").click();
+  assert.equal((await sorted())[0], "S131");
+  await p.getByLabel("Search records").fill("S102");
   async function download(locator, needle) {
     const ready = p.waitForEvent("download");
     await locator.click();
@@ -149,10 +179,23 @@ try {
   await p.getByLabel("Search records").fill("zzz");
   await p.getByText(/No matching records/).waitFor();
   await go("relationships/S101");
-  await p.locator(".map button").last().click();
-  await p.getByText(/Data lineage · Payment/).waitFor();
-  await p.getByRole("link", { name: /Avery Chen/ }).click();
-  await p.waitForURL(base + "#relationships/S107");
+  await p.getByRole("button", { name: /Avery Chen/ }).waitFor();
+  await p.locator(".tree button").last().click();
+  await p.getByText(/Data lineage · Family payment · PAY-01/).waitFor();
+  await choose("Family", "Patel family · 3 students");
+  await p.waitForURL(base + "#relationships/H04");
+  await p.getByRole("button", { name: /Ravi Patel/ }).waitFor();
+  await go("records/payments/S122");
+  await p.getByText(/Showing Chidi Okafor/).waitFor();
+  assert.match(await p.locator(".payment").innerText(), /Not received/);
+  await p.getByRole("link", { name: "Contracts" }).click();
+  await p.waitForURL(base + "#records/contracts/S122");
+  await p.getByText("C-122").waitFor();
+  await go("students/S102");
+  await p.locator(".evidence a").nth(1).click();
+  await p.waitForURL(base + "#records/registrations/S102");
+  await p.getByText(/Contract says grade 7/).waitFor();
+  await audit("records");
   await go("architecture");
   await download(
     p.getByText("Download architecture notes"),
@@ -178,6 +221,7 @@ try {
     "students",
     "review",
     "relationships",
+    "records",
     "pipeline",
     "architecture",
   ]) {
@@ -193,6 +237,7 @@ try {
   for (const name of [
     ...(process.env.CHECK_DIRECTORY ? ["sources"] : []),
     "relationships",
+    "records",
     "review",
     "students",
     "pipeline",
